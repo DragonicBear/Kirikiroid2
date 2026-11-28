@@ -25,4 +25,4 @@ cocos2d::Rect TVPIOSSafeRect(const cocos2d::Size &designSize);
 float TVPIOSMinimumHitSize();
 void TVPObserveIOSLayout();
 void TVPPresentIOSLibrary(const std::deque<std::string> &recent,
-	const std::function<void(const std::string &)> &launch);
+	const std::function<bool(const std::string &)> &launch);

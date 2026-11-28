@@ -12,7 +12,7 @@ public:
 
 	void show();
 #if CC_TARGET_PLATFORM == CC_PLATFORM_IOS
-	void presentIOSLibrary();
+	static void presentIOSLibrary();
 	void rearrangeLayout() override;
 #endif
 
@@ -31,7 +31,7 @@ protected:
 	virtual void getShortCutDirList(std::vector<std::string> &pathlist) override;
 
 	void startup(const std::string &path);
-	void doStartup(const std::string &path);
+	static bool doStartup(const std::string &path);
 
 	void showMenu(cocos2d::Ref*);
 

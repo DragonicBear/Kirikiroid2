@@ -62,7 +62,7 @@ int TVPCheckArchive(const ttstr &localname);
 API_AVAILABLE(ios(14.0))
 @interface KRGameLibrary : UITableViewController <UIDocumentPickerDelegate> {
 @public
-	std::function<void(const std::string &)> launch;
+	std::function<bool(const std::string &)> launch;
 }
 @property(nonatomic, copy) NSString *directory;
 @property(nonatomic, copy) NSArray<NSString *> *recent;
@@ -286,12 +286,16 @@ API_AVAILABLE(ios(14.0))
 		[self message:@"This file is not a recognized game archive. Choose the main XP3 archive or an extracted game folder."];
 		return;
 	}
-	[self dismissViewControllerAnimated:YES completion:^{ self->launch(url.path.fileSystemRepresentation); }];
+	if (launch(url.path.fileSystemRepresentation)) {
+		[self dismissViewControllerAnimated:NO completion:nil];
+	} else {
+		[self message:@"This game could not be opened. Check that its files are still in the library."];
+	}
 }
 @end
 
 void TVPPresentIOSLibrary(const std::deque<std::string> &recent,
-		const std::function<void(const std::string &)> &launch) {
+		const std::function<bool(const std::string &)> &launch) {
 	if (@available(iOS 14.0, *)) {
 		UIViewController *host = TVPRenderView().window.rootViewController;
 		if (!host || host.presentedViewController) return;

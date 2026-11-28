@@ -1765,6 +1765,10 @@ void TVPMainScene::doStartup(float dt, std::string path) {
 	auto glview = cocos2d::Director::getInstance()->getOpenGLView();
 	Size screenSize = glview->getFrameSize();
 	float scale = screenSize.height / getContentSize().height;
+#if CC_TARGET_PLATFORM == CC_PLATFORM_IOS
+	// Preserve the modal-window startup lifecycle without displaying the engine log.
+	_consoleWin->setVisible(false);
+#endif
 	_consoleWin->setScale(1 / scale);
 	_consoleWin->setContentSize(getContentSize() * scale);
 	_consoleWin->setFontSize(16);

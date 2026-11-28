@@ -95,10 +95,11 @@ bool TVPAppDelegate::applicationDidFinishLaunching() {
 		TVPMainScene::GetInstance()->unschedule("launch");
 		TVPGlobalPreferenceForm::Initialize();
 		if (!TVPCheckStartupArg()) {
+#if CC_TARGET_PLATFORM == CC_PLATFORM_IOS
+			TVPMainFileSelectorForm::presentIOSLibrary();
+#else
 			auto selector = TVPMainFileSelectorForm::create();
 			TVPMainScene::GetInstance()->pushUIForm(selector);
-#if CC_TARGET_PLATFORM == CC_PLATFORM_IOS
-			selector->presentIOSLibrary();
 #endif
 		}
 	}, 0, "launch");

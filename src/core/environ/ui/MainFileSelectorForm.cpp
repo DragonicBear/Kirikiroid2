@@ -269,10 +269,11 @@ void TVPMainFileSelectorForm::initFromFile()
 
 #if CC_TARGET_PLATFORM == CC_PLATFORM_IOS
 void TVPMainFileSelectorForm::presentIOSLibrary() {
-	RefPtr<TVPMainFileSelectorForm> selector(this);
-	TVPPresentIOSLibrary(_HistoryPath, [selector](const std::string &path) {
-		selector->doStartup(path);
-	});
+	_LoadHistory();
+	_HistoryPath.erase(std::remove_if(_HistoryPath.begin(), _HistoryPath.end(), [](const std::string &path) {
+		return !TVPCheckExistentLocalFile(path) && !TVPCheckExistentLocalFolder(path);
+	}), _HistoryPath.end());
+	TVPPresentIOSLibrary(_HistoryPath, doStartup);
 }
 
 void TVPMainFileSelectorForm::rearrangeLayout() {
@@ -318,12 +319,11 @@ void TVPMainFileSelectorForm::startup(const std::string &path) {
 	}
 }
 
-void TVPMainFileSelectorForm::doStartup(const std::string &path) {
-	if (TVPMainScene::GetInstance()->startupFrom(path)) {
-		if (GlobalConfigManager::GetInstance()->GetValue<bool>("remember_last_path", true)) {
-			_AddHistory(path);
-		}
-	}
+bool TVPMainFileSelectorForm::doStartup(const std::string &path) {
+	if (!TVPMainScene::GetInstance()->startupFrom(path)) return false;
+	if (GlobalConfigManager::GetInstance()->GetValue<bool>("remember_last_path", true))
+		_AddHistory(path);
+	return true;
 }
 
 std::string TVPGetOpenGLInfo();
