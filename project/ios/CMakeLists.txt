@@ -64,6 +64,7 @@ target_link_options(Kirikiroid2 PRIVATE "-ObjC")
 # All ports in this prefix were built for arm64-iphoneos. Use full paths to avoid host libraries.
 file(GLOB port_archives "${PORTS}/lib/*.a" "${PORTS}/lib/manual-link/*.a")
 target_link_libraries(Kirikiroid2 PRIVATE "${NATIVE}/lib/libcocos2d iOS.a"
+    "${COCOS}/external/webp/prebuilt/ios/libwebp.a"
     "${NATIVE}/lib/libunrar.a" "${NATIVE}/lib/libbpg.a")
 foreach(lib avformat avfilter avcodec swresample swscale avutil)
     target_link_libraries(Kirikiroid2 PRIVATE "${NATIVE}/lib/lib${lib}.a")
@@ -72,6 +73,6 @@ target_link_libraries(Kirikiroid2 PRIVATE ${port_archives} z bz2 sqlite3 iconv r
 foreach(framework UIKit Foundation QuartzCore CoreGraphics CoreText CoreFoundation OpenGLES
     OpenAL AVFoundation AudioToolbox CoreAudio CoreMedia CoreVideo VideoToolbox
     Security GameController CoreMotion SystemConfiguration CFNetwork Accelerate
-    CoreBluetooth CoreHaptics Metal MetalKit AVFAudio)
+    CoreBluetooth CoreHaptics Metal MetalKit AVFAudio MediaPlayer)
     target_link_libraries(Kirikiroid2 PRIVATE "-framework ${framework}")
 endforeach()

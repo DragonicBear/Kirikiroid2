@@ -41,7 +41,7 @@ jobs:
         id: ports
         with:
           path: ~/.cache/vcpkg/archives
-          key: ios-ports-${{ runner.arch }}-${{ steps.toolchain.outputs.sdk }}-${{ hashFiles('project/ios/vcpkg.json', 'scripts/ios/prepare.sh') }}
+          key: ios-ports-${{ runner.arch }}-${{ steps.toolchain.outputs.sdk }}-${{ hashFiles('project/ios/vcpkg.json', 'project/ios/triplets/*.cmake', 'scripts/ios/prepare.sh') }}
       - name: Restore iPhone dependencies and generate the Xcode project
         run: |
           if ! bash scripts/ios/prepare.sh > "$RUNNER_TEMP/ios-prepare.log" 2>&1; then

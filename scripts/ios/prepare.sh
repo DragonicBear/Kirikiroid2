@@ -50,7 +50,7 @@ prefix="$deps/device"
 mkdir -p "$prefix/lib" "$prefix/include" "$deps/ffbuild"
 "$deps/vcpkg/bootstrap-vcpkg.sh" -disableMetrics
 "$deps/vcpkg/vcpkg" install --x-manifest-root="$root/project/ios" --triplet arm64-ios-release \
-    --x-install-root="$deps/packages"
+    --overlay-triplets="$root/project/ios/triplets" --x-install-root="$deps/packages"
 (
     cd "$deps/ffbuild"
     "$deps/ffmpeg/configure" --prefix="$prefix" --target-os=darwin --arch=aarch64 \
