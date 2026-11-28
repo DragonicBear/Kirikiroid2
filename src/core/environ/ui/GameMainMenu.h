@@ -8,6 +8,7 @@ public:
 
 	virtual bool init() override;
 
+	void layoutInRect(const cocos2d::Rect &bounds);
 	void setMouseIcon(bool bMouse);
 
 	void shrink();

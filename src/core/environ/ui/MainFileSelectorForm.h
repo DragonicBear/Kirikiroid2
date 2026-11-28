@@ -11,6 +11,10 @@ public:
 	virtual void bindBodyController(const NodeMap &allNodes) override;
 
 	void show();
+#if CC_TARGET_PLATFORM == CC_PLATFORM_IOS
+	void presentIOSLibrary();
+	void rearrangeLayout() override;
+#endif
 
 	static TVPMainFileSelectorForm *create();
 

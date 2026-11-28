@@ -1,0 +1,37 @@
+name: Build iOS IPA
+
+on:
+  workflow_dispatch:
+    inputs:
+      project:
+        description: Repository-relative Xcode project or workspace
+        required: true
+        default: project/ios/Kirikiroid2.xcodeproj
+      scheme:
+        description: Shared iOS app scheme
+        required: true
+        default: Kirikiroid2
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          lfs: true
+          persist-credentials: false
+      - name: Archive for iPhone and package the IPA
+        env:
+          IOS_PROJECT: ${{ inputs.project }}
+          IOS_SCHEME: ${{ inputs.scheme }}
+        run: bash scripts/build-ios-ipa.sh "$IOS_PROJECT" "$IOS_SCHEME" "$RUNNER_TEMP/Kirikiroid2-unsigned.ipa"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Kirikiroid2-unsigned-${{ github.run_number }}
+          path: ${{ runner.temp }}/Kirikiroid2-unsigned.ipa
+          if-no-files-found: error

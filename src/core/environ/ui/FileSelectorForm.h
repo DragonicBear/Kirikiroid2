@@ -108,6 +108,7 @@ protected:
 
 		void initFromFile(const char * filename, float width);
 
+		void setRowWidth(float width);
 		void setInfo(int idx, const FileInfo &info, bool selected, bool showSelect);
 
 		void reset() {

@@ -43,6 +43,9 @@ public:
 	cocos2d::Size getUINodeSize();
 	cocos2d::Size getGameNodeSize() { return GameNode->getContentSize(); }
 	void rotateUI();
+#if CC_TARGET_PLATFORM == CC_PLATFORM_IOS
+	void refreshIOSLayout(const cocos2d::Size &frameSize);
+#endif
 
 	bool startupFrom(const std::string &path);
 
@@ -83,8 +86,10 @@ private:
 
 	void doStartup(float dt, std::string path);
 
-	float ScreenRatio;
-	cocos2d::Size SceneSize, UISize;
+	cocos2d::Size UISize;
+#if CC_TARGET_PLATFORM == CC_PLATFORM_IOS
+	cocos2d::Rect safeRect;
+#endif
 	cocos2d::Node *UINode, *GameNode;
 	cocos2d::EventListenerTouchOneByOne* _touchListener;
 	TVPGameMainMenu *_gameMenu;

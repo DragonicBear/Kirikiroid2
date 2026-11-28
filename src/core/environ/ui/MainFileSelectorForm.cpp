@@ -1,4 +1,7 @@
 #include "MainFileSelectorForm.h"
+#if CC_TARGET_PLATFORM == CC_PLATFORM_IOS
+#include "../ios/IOSInterface.h"
+#endif
 #include "cocos2d.h"
 #include "cocostudio/CocoLoader.h"
 #include "cocostudio/CCSSceneReader.h"
@@ -48,6 +51,7 @@ static std::string _GetHistoryXMLPath() {
 }
 
 static void _LoadHistory() {
+	_HistoryPath.clear();
 	std::string xmlpath = _GetHistoryXMLPath();
 	tinyxml2::XMLDocument doc;
 	if (!doc.LoadFile(xmlpath.c_str())) {
@@ -93,7 +97,8 @@ static void _RemoveHistory(const std::string &path) {
 
 static void _AddHistory(const std::string &path) {
 	if (!_HistoryPath.empty() && _HistoryPath.front() == path) return;
-	_RemoveHistory(path);
+	auto old = std::find(_HistoryPath.begin(), _HistoryPath.end(), path);
+	if (old != _HistoryPath.end()) _HistoryPath.erase(old);
 	_HistoryPath.emplace_front(path);
 	_SaveHistory();
 }
@@ -171,7 +176,9 @@ void TVPMainFileSelectorForm::show() {
 		lastpath = split_path.first;
 	}
 	if (lastpath.size() <= RootPathLen) {
-		lastpath = TVPGetDriverPath()[0];
+		auto roots = TVPGetDriverPath();
+		if (roots.empty()) return;
+		lastpath = roots.front();
 	}
 	ListDir(lastpath); // getCurrentDir()
 	// TODO show usage
@@ -259,6 +266,47 @@ void TVPMainFileSelectorForm::initFromFile()
 	}
 	inherit::initFromFile(FileName_NaviBar, FileName_Body, nullptr/*FileName_BottomBar*/, _fileList);
 }
+
+#if CC_TARGET_PLATFORM == CC_PLATFORM_IOS
+void TVPMainFileSelectorForm::presentIOSLibrary() {
+	RefPtr<TVPMainFileSelectorForm> selector(this);
+	TVPPresentIOSLibrary(_HistoryPath, [selector](const std::string &path) {
+		if (!selector->isRunning()) return;
+		if (TVPCheckExistentLocalFolder(path) || TVPCheckArchive(path.c_str()) == 1)
+			selector->startup(path);
+		else
+			TVPShowSimpleMessageBox("The game could not be opened.", "Kirikiroid2");
+	});
+}
+
+void TVPMainFileSelectorForm::rearrangeLayout() {
+	auto size = TVPMainScene::GetInstance()->getUINodeSize();
+	if (_fileList) {
+		auto root = _fileList->getParent();
+		root->setContentSize(size);
+		ui::Helper::doLayout(root);
+	}
+	bool menuOpen = _menu && _touchHideMenu->isTouchEnabled();
+	inherit::rearrangeLayout();
+	if (_menu) {
+		float width = size.width * (size.width > size.height ? 1.f / 3 : 0.6f);
+		float scale = width / _menu->getContentSize().width;
+		_menu->stopAllActions();
+		_menu->setScale(scale);
+		_menu->setContentSize(Size(width / scale, size.height / scale));
+		_menu->setPositionX(menuOpen ? size.width - width : size.width);
+		_mask->setContentSize(size);
+		_touchHideMenu->setContentSize(size);
+		ui::Helper::doLayout(_menu);
+	}
+	if (_historyList) {
+		for (auto item : _historyList->getItems()) {
+			item->setContentSize(Size(_historyList->getContentSize().width, item->getContentSize().height));
+			static_cast<HistoryCell *>(item)->rearrangeLayout();
+		}
+	}
+}
+#endif
 
 // std::string _getLastPathFilePath() {
 // 	return TVPGetInternalPreferencePath() + "lastpath.txt";
@@ -503,6 +551,7 @@ void TVPMainFileSelectorForm::ListHistory()
 	if (!_historyList) return;
 	_historyList->removeAllChildren();
 	HistoryCell *nullcell = new HistoryCell();
+	nullcell->autorelease();
 	nullcell->init();
 	Size cellsize = _historyList->getContentSize();
 	cellsize.height = 100;
@@ -533,6 +582,7 @@ void TVPMainFileSelectorForm::ListHistory()
 		}
 	}
 	nullcell = new HistoryCell();
+	nullcell->autorelease();
 	nullcell->init();
 	nullcell->setContentSize(cellsize);
 	_historyList->pushBackCustomItem(nullcell);
@@ -550,7 +600,6 @@ void TVPMainFileSelectorForm::RemoveHistoryCell(cocos2d::Ref* btn, HistoryCell* 
 		_historyList->removeItem(idx);
 	})));
 	_RemoveHistory(cell->getFullpath());
-	_SaveHistory();
 }
 
 void TVPMainFileSelectorForm::onKeyPressed(cocos2d::EventKeyboard::KeyCode keyCode, cocos2d::Event* event) {
