@@ -10,7 +10,7 @@ case "$project" in
     *) echo "Choose an .xcworkspace or .xcodeproj." >&2; exit 1 ;;
 esac
 if [[ ! -f "$project/$manifest" ]]; then
-    echo "Missing iOS host at $project. Add the Kirikiroid2 Xcode host and its dependencies to the checkout, or select its correct path. See readme.md." >&2
+    echo "Missing iOS host at $project. Run scripts/ios/prepare.sh to generate the host, or select an existing project. See readme.md." >&2
     exit 1
 fi
 
