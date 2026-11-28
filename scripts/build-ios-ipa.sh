@@ -24,7 +24,7 @@ fi
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 archive="$work/Kirikiroid2.xcarchive"
-xcodebuild "$option" "$project" -scheme "$scheme" -configuration Release \
+xcodebuild -quiet "$option" "$project" -scheme "$scheme" -configuration Release \
     -destination 'generic/platform=iOS' -sdk iphoneos -archivePath "$archive" \
     CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO archive
 
