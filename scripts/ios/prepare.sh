@@ -80,6 +80,13 @@ ios-static: $(OBJECTS) $(LIB_OBJ)
 MAKE
 cp "$deps/unrar/libunrar.a" "$prefix/lib/"
 
+# The original fat WebP archive has misaligned arm64 members. Cocos uses
+# these paths in its Xcode target, including its private header search path.
+webp="$deps/cocos/external/webp"
+ports="$deps/packages/arm64-ios-release"
+cp "$ports/lib/libwebp.a" "$webp/prebuilt/ios/libwebp.a"
+cp "$ports/include/webp/"*.h "$webp/include/ios/"
+
 xcodebuild -project "$deps/cocos/build/cocos2d_libs.xcodeproj" -target 'libcocos2d iOS' \
     -configuration Release -sdk iphoneos ARCHS=arm64 VALID_ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
     IPHONEOS_DEPLOYMENT_TARGET=14.0 CODE_SIGNING_ALLOWED=NO ENABLE_BITCODE=NO \
