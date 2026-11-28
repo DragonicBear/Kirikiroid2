@@ -758,7 +758,13 @@ void tTVPApplication::BringToFront() {
 }
 #endif
 void tTVPApplication::ShowException(const ttstr& e) {
-	TVPShowSimpleMessageBox(e, TVPGetErrorDialogTitle());
+#ifdef CC_TARGET_OS_IPHONE
+	if (!_project_startup) {
+		extern void TVPShowIOSStartupError(const ttstr &, const ttstr &, const ttstr &, const ttstr &);
+		TVPShowIOSStartupError(e, TVPNativeProjectDir, TVPProjectDir, TVPGetLastLog(40));
+	} else
+#endif
+		TVPShowSimpleMessageBox(e, TVPGetErrorDialogTitle());
 	TVPSystemUninit();
 	TVPExitApplication(0);
 }

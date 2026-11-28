@@ -152,6 +152,7 @@ public:
 //---------------------------------------------------------------------------
 // must be implemented in each platform
 //---------------------------------------------------------------------------
+extern ttstr TVPFindWrappedGameDirectory(const ttstr &project, const ttstr &startup);
 extern tTVPArchive * TVPOpenArchive(const ttstr & name, bool normalizeFileName);
 	// open archive and return tTVPArchive instance.
 

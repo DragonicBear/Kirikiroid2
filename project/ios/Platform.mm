@@ -177,3 +177,16 @@ int TVPShowSimpleInputBox(ttstr &text, const ttstr &caption, const ttstr &messag
 	if (answer >= 0) text = value.UTF8String;
 	return answer;
 }
+
+void TVPShowIOSStartupError(const ttstr &error, const ttstr &selected, const ttstr &project, const ttstr &log) {
+	NSURL *documents = [NSFileManager.defaultManager URLsForDirectory:NSDocumentDirectory inDomains:NSUserDomainMask].firstObject;
+	NSURL *file = [documents URLByAppendingPathComponent:@"Kirikiroid2-startup.txt"];
+	NSString *report = [NSString stringWithFormat:@"Kirikiroid2 build %@\nSelected: %@\nProject: %@\nError: %@\n%@",
+		[NSBundle.mainBundle objectForInfoDictionaryKey:@"CFBundleVersion"], string(selected.AsStdString()),
+		string(project.AsStdString()), string(error.AsStdString()), string(log.AsStdString())];
+	BOOL saved = [report writeToURL:file atomically:YES encoding:NSUTF8StringEncoding error:nullptr];
+	NSString *detail = string(error.AsStdString());
+	if (saved) detail = [detail stringByAppendingString:@"\n\nReport saved in Documents/Kirikiroid2-startup.txt."];
+	if (prompt(@"Game could not start", detail, @[@"Close", @"Copy Report"], nullptr) == 1)
+		UIPasteboard.generalPasteboard.string = report;
+}

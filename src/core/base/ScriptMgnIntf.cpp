@@ -929,6 +929,15 @@ void TVPExecuteStartupScript()
 		{
 
 			TVPStartupSuccess = false;
+			if (TVPProjectDir.GetLastChar() == TVPArchiveDelimiter &&
+				!TVPIsExistentStorage(TVPStartupScriptName) &&
+				!TVPIsExistentStorage(TJS_W("System/Initialize.tjs"))) {
+				const ttstr wrapped = TVPFindWrappedGameDirectory(TVPProjectDir, TVPStartupScriptName);
+				if (!wrapped.IsEmpty()) {
+					TVPSetCurrentDirectory(wrapped);
+					TVPProjectDir = wrapped;
+				}
+			}
 			try {
 				ttstr place(TVPSearchPlacedPath(TVPStartupScriptName));
 				TVPAddLog(TJS_W("(info) Loading startup script : ") + place);

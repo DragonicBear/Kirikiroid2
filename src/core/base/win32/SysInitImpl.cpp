@@ -956,7 +956,15 @@ void TVPBeforeSystemInit()
 	if (TVPGetCommandLine(TJS_W("-arcdelim"), &v))
 		TVPArchiveDelimiter = ttstr(v)[0];
 
+#ifdef CC_TARGET_OS_IPHONE
+	// UIKit passes the guest container's native path with its original case.
+	const bool isArchive = TVPCheckExistentLocalFile(TVPNativeProjectDir);
+	if (!isArchive && !TVPCheckExistentLocalFolder(TVPNativeProjectDir))
+		TVPThrowExceptionMessage(TVPCannotFindStorage, TVPNativeProjectDir);
+	if (isArchive) {
+#else
 	if (TVPIsExistentStorageNoSearchNoNormalize(TVPProjectDir)) {
+#endif
 		TVPProjectDir += TVPArchiveDelimiter;
 	} else {
 		TVPProjectDir += TJS_W("/");
