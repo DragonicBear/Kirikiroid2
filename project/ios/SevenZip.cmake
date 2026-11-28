@@ -9,7 +9,9 @@ set(SZ_CPP_SRC
   ${SZ}/CPP/7zip/Common/LimitedStreams.cpp ${SZ}/CPP/7zip/Common/InBuffer.cpp
   ${SZ}/CPP/7zip/Archive/7z/7zHeader.cpp
   ${SZ}/CPP/7zip/Common/StreamObjects.cpp ${SZ}/CPP/7zip/Common/StreamUtils.cpp ${SZ}/CPP/7zip/Common/OutBuffer.cpp
-  ${SZ}/CPP/7zip/Compress/LzmaEncoder.cpp
+  ${SZ}/CPP/7zip/Compress/LzmaEncoder.cpp ${SZ}/CPP/7zip/Compress/LzmaDecoder.cpp
+  ${SZ}/CPP/7zip/Compress/LzmaRegister.cpp ${SZ}/CPP/7zip/Compress/CopyCoder.cpp
+  ${SZ}/CPP/7zip/Compress/CopyRegister.cpp
   ${SZ}/CPP/Common/MyString.cpp ${SZ}/CPP/Common/MyVector.cpp ${SZ}/CPP/Common/MyWindows.cpp
   ${SZ}/CPP/Common/IntToString.cpp ${SZ}/CPP/Common/StringConvert.cpp
   ${SZ}/CPP/Windows/Synchronization.cpp ${SZ}/CPP/myWindows/wine_date_and_time.cpp
