@@ -33,6 +33,9 @@
 #include "FilePathUtil.h"
 #include "Platform.h"
 #include "platform/CCPlatformConfig.h"
+#if CC_TARGET_PLATFORM == CC_PLATFORM_IOS
+#include "SysInitImpl.h"
+#endif
 #include "dirent.h"
 #include "TickCount.h"
 #include <fcntl.h>
@@ -232,23 +235,24 @@ static int _utf8_strcasecmp(const char *a, const char *b) {
 
 #if CC_TARGET_PLATFORM == CC_PLATFORM_IOS
 const std::vector<std::string> &TVPGetApplicationHomeDirectory();
-const std::vector<ttstr> &_getPrefixPath() {
-	static std::vector<ttstr> ret;
-	if (ret.empty()) {
-		for (const std::string &path : TVPGetApplicationHomeDirectory()) {
-			ret.emplace_back(path);
-		}
+// The sandbox permits opening the selected path even when its ancestors
+// cannot be enumerated. Restore its original spelling before walking children.
+static bool TVPUseNativePathPrefix(const ttstr &path, size_t length,
+	const tjs_char *&relative, ttstr &local)
+{
+	const tjs_char *native = path.c_str();
+	while (length > 1 && native[length - 1] == TJS_W('/')) --length;
+	if (length <= 1 || native[0] != TJS_W('/')) return false;
+	for (size_t i = 1; i < length; ++i) {
+		tjs_char c = native[i];
+		if (c >= TJS_W('A') && c <= TJS_W('Z')) c += 'a' - 'A';
+		if (relative[i - 1] != c) return false;
 	}
-	return ret;
-}
-const std::vector<std::string> &_getHomeDir() {
-	static std::vector<std::string> ret;
-	if (ret.empty()) {
-		for (const std::string &path : TVPGetApplicationHomeDirectory()) {
-			ret.emplace_back(path + "/");
-		}
-	}
-	return ret;
+	if (relative[length - 1] && relative[length - 1] != TJS_W('/')) return false;
+	local = path.SubString(0, length);
+	relative += length - 1;
+	while (*relative == TJS_W('/')) ++relative;
+	return true;
 }
 #endif
 
@@ -304,21 +308,18 @@ void TJS_INTF_METHOD tTVPFileMedia::GetLocallyAccessibleName(ttstr &name)
     }
 #if CC_TARGET_PLATFORM == CC_PLATFORM_IOS
     {
-        std::string prefix = "/";
-        prefix += tTJSNarrowStringHolder(ptr).Buf;
-        static const std::vector<ttstr> &prefixPath = _getPrefixPath();
-		static const std::vector<std::string> &homeDir = _getHomeDir();
-		for (int i = 0; i < prefixPath.size(); ++i) {
-			const std::string &dir = homeDir[i];
-			if (prefix.length() < dir.length()) continue;
-			std::string actualPrefix = prefix.substr(0, dir.length());
-			if (!_utf8_strcasecmp(actualPrefix.c_str(), dir.c_str())) {
-				newname = prefixPath[i];
-				ptr += prefixPath[i].length();
-				while (*ptr && *ptr == TJS_W('/')) ++ptr;
-				break;
-			}
-		}
+        const ttstr &selected = TVPNativeProjectDir;
+        const tjs_char *slash = TJS_strrchr(selected.c_str(), TJS_W('/'));
+        if (!TVPUseNativePathPrefix(selected, selected.length(), ptr, newname) &&
+            !(slash && TVPUseNativePathPrefix(selected, slash - selected.c_str(), ptr, newname))) {
+            static const std::vector<ttstr> roots = [] {
+                std::vector<ttstr> paths;
+                for (const auto &root : TVPGetApplicationHomeDirectory()) paths.emplace_back(root);
+                return paths;
+            }();
+            for (const auto &root : roots)
+                if (TVPUseNativePathPrefix(root, root.length(), ptr, newname)) break;
+        }
     }
 #endif
     while(*ptr) {
