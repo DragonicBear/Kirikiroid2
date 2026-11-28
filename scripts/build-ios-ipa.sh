@@ -38,7 +38,7 @@ app=${apps[0]}
 executable=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Info.plist")
 platform=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleSupportedPlatforms:0' "$app/Info.plist")
 [[ "$platform" == iPhoneOS && -f "$app/$executable" ]] || { echo "Invalid iPhone device app." >&2; exit 1; }
-xcrun lipo -verify_arch arm64 "$app/$executable"
+xcrun lipo "$app/$executable" -verify_arch arm64
 if [[ "$project" == *build/ios/Kirikiroid2.xcodeproj ]]; then
     for asset in res/ui/MainFileSelector.csb res/locale/en_us.xml res/DroidSansFallback.ttf; do
         [[ -s "$app/$asset" ]] || { echo "Missing game resource: $asset" >&2; exit 1; }
