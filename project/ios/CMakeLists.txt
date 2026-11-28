@@ -22,7 +22,7 @@ foreach(dir IN LISTS engine_dirs)
     list(APPEND includes "${CORE}/${dir}")
 endforeach()
 foreach(exclude IN ITEMS base/win32/FuncStubs.cpp base/win32/SusieArchive.cpp
-        environ/cocos2d/CustomFileUtils.cpp environ/MainFormUnit.cpp sound/xmmlib.cpp
+        environ/cocos2d/CustomFileUtils.cpp environ/MainFormUnit.cpp sound/xmmlib.cpp sound/MathAlgorithms.cpp
         sound/WaveFormatConverter_SSE.cpp sound/win32/tvpsnd.c visual/Resampler.cpp visual/win32/GDIFontRasterizer.cpp
         visual/win32/NativeFreeTypeFace.cpp visual/win32/TVPSysFont.cpp visual/win32/VSyncTimingThread.cpp)
     list(REMOVE_ITEM engine "${CORE}/${exclude}")
@@ -60,6 +60,7 @@ target_include_directories(Kirikiroid2 PRIVATE ${includes} "${CORE}" "${CORE}/en
     "${COCOS}/external/freetype2/include/ios/freetype2" "${COCOS}/external/png/include/ios"
     "${COCOS}/external/webp/include/ios")
 include(SevenZip.cmake)
+target_link_options(Kirikiroid2 PRIVATE "-ObjC")
 # All ports in this prefix were built for arm64-iphoneos. Use full paths to avoid host libraries.
 file(GLOB port_archives "${PORTS}/lib/*.a" "${PORTS}/lib/manual-link/*.a")
 target_link_libraries(Kirikiroid2 PRIVATE "${NATIVE}/lib/libcocos2d iOS.a"

@@ -15,7 +15,8 @@ set(SZ_CPP_SRC
   ${SZ}/CPP/Windows/Synchronization.cpp ${SZ}/CPP/myWindows/wine_date_and_time.cpp
   ${SZ}/CPP/Windows/PropVariant.cpp ${SZ}/CPP/7zip/Common/InOutTempBuffer.cpp
   ${SZ}/CPP/Windows/FileIO.cpp ${SZ}/CPP/Windows/FileDir.cpp ${SZ}/CPP/Windows/FileFind.cpp
-  ${SZ}/CPP/Windows/FileName.cpp ${SZ}/CPP/Windows/TimeUtils.cpp ${SZ}/CPP/Common/MyString.cpp
+  ${SZ}/CPP/Windows/FileName.cpp ${SZ}/CPP/Windows/TimeUtils.cpp ${SZ}/CPP/Common/StringToInt.cpp
+  ${SZ}/CPP/7zip/Common/CWrappers.cpp
   ${SZ}/CPP/Common/Wildcard.cpp ${SZ}/CPP/Common/UTFConvert.cpp
 )
 

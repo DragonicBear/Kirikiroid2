@@ -63,7 +63,15 @@ mkdir -p "$prefix/lib" "$prefix/include" "$deps/ffbuild"
 )
 make -C "$deps/libbpg" -j3 libbpg.a CC="$cc $flags" AR="$(xcrun -f ar)" \
     USE_X265= USE_JCTVC= USE_EMCC= USE_BPGVIEW=
-cp "$deps/libbpg/libbpg.a" "$prefix/lib/"
+# libbpg embeds a modified FFmpeg decoder. Keep its codec symbols local so
+# movie playback and image decoding each use their own compatible implementation.
+bpg_object="$prefix/lib/bpg-decoder.o"
+xcrun ld -r -arch arm64 -platform_version ios 14.0 "$(xcrun --sdk iphoneos --show-sdk-version)" \
+    -syslibroot "$sdk" -all_load "$deps/libbpg/libbpg.a" -o "$bpg_object"
+xcrun nm -gjU "$bpg_object" | awk '/^_bpg_/ { print }' > "$deps/bpg-exports.txt"
+grep -qx _bpg_decoder_open "$deps/bpg-exports.txt"
+xcrun nmedit -s "$deps/bpg-exports.txt" "$bpg_object"
+xcrun libtool -static -o "$prefix/lib/libbpg.a" "$bpg_object"
 # Request just the upstream library objects so make does not link a host shared object.
 make -C "$deps/unrar" -f makefile -f - -j3 WHAT=RARDLL CXX="$cxx $flags" <<'MAKE'
 .DEFAULT_GOAL := ios-static
