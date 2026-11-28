@@ -27,7 +27,7 @@ shared Kirikiroid2 scheme. A successful run uploads an unsigned arm64 IPA. Sign
 the IPA with a matching provisioning profile before installing it on a device.
 
 For a local build, use a Mac with Xcode 26 or newer selected, Git, CMake 3.24+
-and Python 3.11+. From the repository root run:
+and Python 3.8+. From the repository root run:
 
 ```sh
 bash scripts/ios/prepare.sh

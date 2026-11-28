@@ -23,7 +23,7 @@ foreach(dir IN LISTS engine_dirs)
 endforeach()
 foreach(exclude IN ITEMS base/win32/FuncStubs.cpp base/win32/SusieArchive.cpp
         environ/cocos2d/CustomFileUtils.cpp environ/MainFormUnit.cpp sound/xmmlib.cpp
-        sound/WaveFormatConverter_SSE.cpp visual/Resampler.cpp visual/win32/GDIFontRasterizer.cpp
+        sound/WaveFormatConverter_SSE.cpp sound/win32/tvpsnd.c visual/Resampler.cpp visual/win32/GDIFontRasterizer.cpp
         visual/win32/NativeFreeTypeFace.cpp visual/win32/TVPSysFont.cpp visual/win32/VSyncTimingThread.cpp)
     list(REMOVE_ITEM engine "${CORE}/${exclude}")
 endforeach()
@@ -39,6 +39,7 @@ add_executable(Kirikiroid2 MACOSX_BUNDLE Host.mm Platform.mm ${engine} ${plugins
     "${CORE}/environ/cocos2d/CustomFileUtils.mm" "${CORE}/environ/win32/SystemControl.cpp"
     "${CORE}/msg/win32/MsgImpl.cpp" "${CORE}/msg/win32/OptionsDesc.cpp"
     "${ROOT}/src/plugins/ncbind/ncbind.cpp")
+set_source_files_properties("${CORE}/visual/LoadJXR.cpp" PROPERTIES COMPILE_DEFINITIONS "__ANSI__;DISABLE_PERF_MEASUREMENT")
 set_source_files_properties(Host.mm Platform.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
 set_target_properties(Kirikiroid2 PROPERTIES
     MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_SOURCE_DIR}/Info.plist"
@@ -54,7 +55,7 @@ target_include_directories(Kirikiroid2 PRIVATE ${includes} "${CORE}" "${CORE}/en
     "${CORE}/environ/sdl" "${CORE}/msg/win32" "${ROOT}/src/plugins" "${ROOT}/src/plugins/ncbind"
     "${CMAKE_CURRENT_SOURCE_DIR}/include" "${DEPS}" "${NATIVE}/include" "${PORTS}/include"
     "${PORTS}/include/jxrlib" "${PORTS}/include/opencv4" "${PORTS}/include/SDL2" "${PORTS}/include/opus"
-    "${COCOS}" "${COCOS}/cocos" "${COCOS}/extensions" "${COCOS}/cocos/editor-support"
+    "${COCOS}" "${COCOS}/cocos" "${COCOS}/cocos/platform" "${COCOS}/extensions" "${COCOS}/cocos/editor-support"
     "${COCOS}/external" "${COCOS}/external/tinyxml2" "${COCOS}/external/freetype2/include/ios"
     "${COCOS}/external/freetype2/include/ios/freetype2" "${COCOS}/external/png/include/ios"
     "${COCOS}/external/webp/include/ios")

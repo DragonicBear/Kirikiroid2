@@ -30,7 +30,7 @@ cp -R "$deps/lzma/C" "$deps/7zip/"
 cp -R "$deps/p7zip/C" "$deps/7zip/"
 git -C "$deps/cocos-external" archive HEAD | tar -x -C "$deps/cocos/external"
 # Reset only patched files in our dedicated Cocos dependency before reapplying.
-git -C "$deps/cocos" restore -- cocos/base/CCEventMouse.h cocos/platform/CCImage.h \
+git -C "$deps/cocos" restore -- cocos/platform/apple/CCFileUtils-apple.h cocos/base/CCRefPtr.h cocos/base/CCEventMouse.h cocos/platform/CCImage.h \
     extensions/GUI/CCScrollView/CCScrollView.h cocos/editor-support/cocostudio/WidgetReader/NodeReader/NodeReader.cpp
 git -C "$deps/cocos" apply --whitespace=nowarn "$root/scripts/ios/cocos-3.11.1.patch"
 

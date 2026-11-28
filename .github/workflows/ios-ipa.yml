@@ -30,6 +30,15 @@ jobs:
           submodules: recursive
           lfs: true
           persist-credentials: false
+      - name: Identify the Apple toolchain
+        id: toolchain
+        run: |
+          xcodebuild -version
+          echo "sdk=$(xcrun --sdk iphoneos --show-sdk-build-version)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/vcpkg/archives
+          key: ios-ports-${{ runner.arch }}-${{ steps.toolchain.outputs.sdk }}-${{ hashFiles('project/ios/vcpkg.json', 'scripts/ios/prepare.sh') }}
       - name: Restore iPhone dependencies and generate the Xcode project
         run: bash scripts/ios/prepare.sh
       - name: Archive for iPhone and package the IPA
