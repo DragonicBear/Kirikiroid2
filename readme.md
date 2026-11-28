@@ -19,32 +19,24 @@ the existing browser, preferences, and file tools. The native library requires
 iOS 14 or later. Build the host with the iOS 26 SDK or later for Liquid Glass
 navigation on supported systems.
 
-This checkout contains the engine sources. Building an app requires the iOS
-host project, its Cocos2d-x fork, platform services, and compiled UI resources.
-The host should compile `CustomFileUtils.mm` as Objective-C++ for iOS. It includes
-the UIKit bridge. Enable the orientations the host supports and supply a launch
-screen so iOS gives the renderer the full display bounds.
+### Build an iPhone IPA
 
-### Build an iPhone IPA on GitHub
+On GitHub, open **Actions → Build iOS IPA → Run workflow**. The default build
+restores the device dependencies, generates the Xcode project, and builds the
+shared Kirikiroid2 scheme. A successful run uploads an unsigned arm64 IPA. Sign
+the IPA with a matching provisioning profile before installing it on a device.
 
-The manual **Build iOS IPA** workflow archives the selected revision on a GitHub
-macOS runner. It produces an unsigned arm64 device IPA without Apple signing secrets.
-
-1. Supply a complete iOS host in the repository or a checked-out submodule. Its shared
-   app scheme must build this checkout’s engine and UIKit changes and bundle the
-   required UI resources. Include or restore its dependencies before the archive step.
-   The original 1.3.9 source tag contains only the Android project. Its downloadable
-   IPA is the already-built original app.
-2. Once the workflow is on your fork’s default branch, open **Actions → Build iOS IPA
-   → Run workflow**. Select the branch containing the host, enter the path to its
-   Xcode workspace or project, and enter the shared scheme name. The defaults are
-   suggested locations for a future host.
-3. Download the artifact from the completed run and unzip it to get
-   `Kirikiroid2-unsigned.ipa`. Sign it with your Apple identity and a matching
-   provisioning profile using your preferred sideloading tool to install it on an iPhone.
-
-On a Mac with Xcode 26 or later, run the same build from the repository root:
+For a local build, use a Mac with Xcode 26 or newer selected, Git, CMake 3.24+
+and Python 3.8+. From the repository root run:
 
 ```sh
-bash scripts/build-ios-ipa.sh project/ios/Kirikiroid2.xcodeproj Kirikiroid2 build/Kirikiroid2-unsigned.ipa
+bash scripts/ios/prepare.sh
+bash scripts/build-ios-ipa.sh build/ios/Kirikiroid2.xcodeproj Kirikiroid2 build/Kirikiroid2-unsigned.ipa
 ```
+
+The generated Xcode project can also be opened directly. Dependencies live in
+`build/ios-deps`. The host uses Cocos2d-x 3.11.1 and its v3-deps-94 libraries.
+The resource preparation step checks the original 1.3.9 IPA checksum and copies
+its Cocos UI assets and font. The application executable is compiled from this
+checkout. The Cocos compatibility patch and p7zip source selection draw on the
+[Kirikiroid2-NX port](https://github.com/Erige005/Kirikiroid2-NX/tree/e96b6034c292c6ccdb099823ab6a0a6b505f77f3/platforms/switch).

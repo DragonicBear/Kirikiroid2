@@ -1,12 +1,19 @@
 name: Build iOS IPA
 
 on:
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'scripts/build-ios-ipa.sh'
+      - 'project/ios/**'
+      - 'scripts/ios/**'
+      - '.github/workflows/ios-ipa.yml'
   workflow_dispatch:
     inputs:
       project:
         description: Repository-relative Xcode project or workspace
         required: true
-        default: project/ios/Kirikiroid2.xcodeproj
+        default: build/ios/Kirikiroid2.xcodeproj
       scheme:
         description: Shared iOS app scheme
         required: true
@@ -18,18 +25,47 @@ permissions:
 jobs:
   build:
     runs-on: macos-26
-    timeout-minutes: 90
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
         with:
           submodules: recursive
           lfs: true
           persist-credentials: false
-      - name: Archive for iPhone and package the IPA
+      - name: Identify the Apple toolchain
+        id: toolchain
+        run: |
+          xcodebuild -version
+          echo "sdk=$(xcrun --sdk iphoneos --show-sdk-build-version)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v4
+        id: ports
+        with:
+          path: ~/.cache/vcpkg/archives
+          key: ios-ports-${{ runner.arch }}-${{ steps.toolchain.outputs.sdk }}-${{ hashFiles('project/ios/vcpkg.json', 'project/ios/triplets/*.cmake', 'scripts/ios/prepare.sh') }}
+          restore-keys: ios-ports-${{ runner.arch }}-${{ steps.toolchain.outputs.sdk }}-
+      - name: Restore iPhone dependencies and generate the Xcode project
+        run: |
+          if ! bash scripts/ios/prepare.sh > "$RUNNER_TEMP/ios-prepare.log" 2>&1; then
+            grep -E 'error:|CMake Error|FAILED:' "$RUNNER_TEMP/ios-prepare.log" | tail -80 || true
+            tail -80 "$RUNNER_TEMP/ios-prepare.log"
+            exit 1
+          fi
+      - uses: actions/cache/save@v4
+        if: steps.ports.outputs.cache-hit != 'true'
+        with:
+          path: ~/.cache/vcpkg/archives
+          key: ${{ steps.ports.outputs.cache-primary-key }}
+      - name: Build for iPhone and package the IPA
         env:
-          IOS_PROJECT: ${{ inputs.project }}
-          IOS_SCHEME: ${{ inputs.scheme }}
-        run: bash scripts/build-ios-ipa.sh "$IOS_PROJECT" "$IOS_SCHEME" "$RUNNER_TEMP/Kirikiroid2-unsigned.ipa"
+          IOS_PROJECT: ${{ inputs.project || 'build/ios/Kirikiroid2.xcodeproj' }}
+          IOS_SCHEME: ${{ inputs.scheme || 'Kirikiroid2' }}
+        run: |
+          log="$RUNNER_TEMP/ios-archive.log"
+          if ! bash scripts/build-ios-ipa.sh "$IOS_PROJECT" "$IOS_SCHEME" "$RUNNER_TEMP/Kirikiroid2-unsigned.ipa" > "$log" 2>&1; then
+            grep -Ei -A3 'error:|undefined symbols|duplicate symbol|referenced from:|not found' "$log" | tail -120 || true
+            tail -60 "$log"
+            exit 1
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: Kirikiroid2-unsigned-${{ github.run_number }}

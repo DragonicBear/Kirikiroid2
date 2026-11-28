@@ -371,6 +371,13 @@ static bool CheckIsImage(tTJSBinaryStream *s) {
 	return false;
 }
 
+static UString archiveName(const ttstr &name) {
+	UString result;
+	for (const tjs_char *unit = name.c_str(); *unit; ++unit)
+		result += static_cast<wchar_t>(*unit);
+	return result;
+}
+
 HRESULT XP3ArchiveRepackAsyncImpl::AddTo7zArchive(tTJSBinaryStream* s, const ttstr &_name) {
 	CFileItem file;
 	CFileItem2 file2;
@@ -378,7 +385,7 @@ HRESULT XP3ArchiveRepackAsyncImpl::AddTo7zArchive(tTJSBinaryStream* s, const tts
 	tjs_uint64 origSize = s->GetSize();
 	file.Size = origSize;
 	file2.Init();
-	UString name(_name.c_str());
+	UString name = archiveName(_name);
 	UInt64 inSizeForReduce = origSize;
 	UInt64 newSize = origSize;
 	bool compressable = origSize > 64 && origSize < 4 * 1024 * 1024;
@@ -507,7 +514,7 @@ void XP3ArchiveRepackAsyncImpl::DoConv()
 					CFileItem file;
 					CFileItem2 file2;
 					file2.Init();
-					UString name(item.Name.c_str());
+					UString name = archiveName(item.Name);
 					file.Size = item.OrgSize;
 					file.HasStream = false;
 					newDatabase.AddFile(file, file2, name);

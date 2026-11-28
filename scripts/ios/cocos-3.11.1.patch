@@ -1,0 +1,194 @@
+diff --git a/cocos/base/CCEventMouse.h b/cocos/base/CCEventMouse.h
+index 8bfc72e..72f39a0 100644
+--- a/cocos/base/CCEventMouse.h
++++ b/cocos/base/CCEventMouse.h
+@@ -113,12 +113,26 @@ public:
+      * @js setButton
+      */
+     inline void setMouseButton(int button) { _mouseButton = button; };
++    // [K2S] Kirikiroid2 1.3.9 was built against a cocos 3.11.1 with the 3.12-style MouseButton enum
++    // backported (MainScene.cpp switches on EventMouse::MouseButton::BUTTON_*).
++    enum class MouseButton
++    {
++        BUTTON_UNSET   = -1,
++        BUTTON_LEFT    =  0,
++        BUTTON_RIGHT   =  1,
++        BUTTON_MIDDLE  =  2,
++        BUTTON_4       =  3,
++        BUTTON_5       =  4,
++        BUTTON_6       =  5,
++        BUTTON_7       =  6,
++        BUTTON_8       =  7
++    };
+     /** Get mouse button.
+      *
+      * @return The mouse button.
+      * @js getButton
+      */
+-    inline int getMouseButton() const { return _mouseButton; };
++    inline MouseButton getMouseButton() const { return (MouseButton)_mouseButton; };
+     /** Get the cursor position of x axis.
+      *
+      * @return The x coordinate of cursor position.
+diff --git a/cocos/editor-support/cocostudio/WidgetReader/NodeReader/NodeReader.cpp b/cocos/editor-support/cocostudio/WidgetReader/NodeReader/NodeReader.cpp
+index cb8a4ea..37801d6 100644
+--- a/cocos/editor-support/cocostudio/WidgetReader/NodeReader/NodeReader.cpp
++++ b/cocos/editor-support/cocostudio/WidgetReader/NodeReader/NodeReader.cpp
+@@ -31,6 +31,7 @@
+ #include "tinyxml2.h"
+ #include "flatbuffers/flatbuffers.h"
+ #include "ui/UILayoutComponent.h"
++#include "ui/UIWidget.h"
+ 
+ USING_NS_CC;
+ using namespace flatbuffers;
+@@ -596,7 +597,10 @@ namespace cocostudio
+ 
+     Node* NodeReader::createNodeWithFlatBuffers(const flatbuffers::Table *nodeOptions)
+     {
+-        Node* node = Node::create();
++        // [K2S] Kirikiroid2 1.3.9 casts loaded .csb roots (plain "Node"/Layer objects) to ui::Widget
++        // (BaseForm.cpp RootNode, FileSelectorForm ListItem cells, ...), so the author's cocos built them
++        // as Widgets. Widget derives from Node; touch stays disabled by default.
++        Node* node = ui::Widget::create();
+         
+         setPropsWithFlatBuffers(node, nodeOptions);
+         
+diff --git a/cocos/platform/CCImage.h b/cocos/platform/CCImage.h
+index 86e80f1..e1b9fc0 100644
+--- a/cocos/platform/CCImage.h
++++ b/cocos/platform/CCImage.h
+@@ -119,6 +119,13 @@ public:
+ 
+     // @warning kFmtRawData only support RGBA8888
+     bool initWithRawData(const unsigned char * data, ssize_t dataLen, int width, int height, int bitsPerComponent, bool preMulti = false);
++    // [K2S] overload present in the cocos build used by Kirikiroid2 1.3.9 (MainScene.cpp passes a PixelFormat).
++    // Raw data is RGBA8888-only either way; bitsPerComponent is unused by the implementation.
++    bool initWithRawData(const unsigned char * data, ssize_t dataLen, int width, int height,
++                         Texture2D::PixelFormat /*format*/, bool preMulti = false)
++    {
++        return initWithRawData(data, dataLen, width, height, 8, preMulti);
++    }
+ 
+     // Getters
+     inline unsigned char *   getData()               { return _data; }
+diff --git a/extensions/GUI/CCScrollView/CCScrollView.h b/extensions/GUI/CCScrollView/CCScrollView.h
+index 45d618d..8717ed5 100644
+--- a/extensions/GUI/CCScrollView/CCScrollView.h
++++ b/extensions/GUI/CCScrollView/CCScrollView.h
+@@ -172,11 +172,12 @@ public:
+     /**
+      * Returns the current container's minimum offset. You may want this while you animate scrolling by yourself
+      */
+-    Vec2 minContainerOffset();
++    // [K2S] virtual in the cocos build used by Kirikiroid2 1.3.9 (TVPWindowLayer overrides them)
++    virtual Vec2 minContainerOffset();
+     /**
+      * Returns the current container's maximum offset. You may want this while you animate scrolling by yourself
+      */
+-    Vec2 maxContainerOffset(); 
++    virtual Vec2 maxContainerOffset();
+     /**
+      * Determines if a given node's bounding box is in visible bounds
+      *
+--- a/external/tinyxml2/tinyxml2.h	2016-05-17 10:44:30.000000000 +0700
++++ b/external/tinyxml2/tinyxml2.h	2026-09-30 00:13:44.686739400 +0700
+@@ -1883,7 +1883,8 @@
+     void SealElement();
+     void PrintSpace( int depth );
+     void PrintString( const char*, bool restrictedEntitySet );	// prints out, after detecting entities.
+-    void Print( const char* format, ... );
++    // [K2S] virtual as in tinyxml2 >= 4 (Kirikiroid2's GlobalConfigManager overrides it to print to memory)
++    virtual void Print( const char* format, ... );
+ 
+     bool _elementJustOpened;
+     bool _firstElement;
+diff --git a/cocos/base/CCRefPtr.h b/cocos/base/CCRefPtr.h
+index 60f833f..53393f9 100644
+--- a/cocos/base/CCRefPtr.h
++++ b/cocos/base/CCRefPtr.h
+@@ -212,7 +212,7 @@ public:
+     
+     inline bool operator > (typename std::remove_const<T>::type * other) const { return _ptr > other; }
+     
+-    inline bool operator > (const std::nullptr_t other) const { return _ptr > other; }
++    inline bool operator > (const std::nullptr_t other) const { return _ptr > static_cast<Ref *>(other); }
+     
+     
+     inline bool operator < (const RefPtr<T> & other) const { return _ptr < other._ptr; }
+@@ -221,7 +221,7 @@ public:
+     
+     inline bool operator < (typename std::remove_const<T>::type * other) const { return _ptr < other; }
+     
+-    inline bool operator < (const std::nullptr_t other) const { return _ptr < other; }
++    inline bool operator < (const std::nullptr_t other) const { return _ptr < static_cast<Ref *>(other); }
+     
+         
+     inline bool operator >= (const RefPtr<T> & other) const { return _ptr >= other._ptr; }
+@@ -230,7 +230,7 @@ public:
+     
+     inline bool operator >= (typename std::remove_const<T>::type * other) const { return _ptr >= other; }
+     
+-    inline bool operator >= (const std::nullptr_t other) const { return _ptr >= other; }
++    inline bool operator >= (const std::nullptr_t other) const { return _ptr >= static_cast<Ref *>(other); }
+     
+         
+     inline bool operator <= (const RefPtr<T> & other) const { return _ptr <= other._ptr; }
+@@ -239,7 +239,7 @@ public:
+     
+     inline bool operator <= (typename std::remove_const<T>::type * other) const { return _ptr <= other; }
+     
+-    inline bool operator <= (const std::nullptr_t other) const { return _ptr <= other; }
++    inline bool operator <= (const std::nullptr_t other) const { return _ptr <= static_cast<Ref *>(other); }
+     
+         
+     inline operator bool() const { return _ptr != nullptr; }
+diff --git a/cocos/platform/apple/CCFileUtils-apple.h b/cocos/platform/apple/CCFileUtils-apple.h
+index d068fd9..04b9356 100644
+--- a/cocos/platform/apple/CCFileUtils-apple.h
++++ b/cocos/platform/apple/CCFileUtils-apple.h
+@@ -55,8 +55,9 @@ public:
+ 
+     virtual ValueVector getValueVectorFromFile(const std::string& filename) override;
+     void setBundle(NSBundle* bundle);
+-private:
++protected:
+     virtual bool isFileExistInternal(const std::string& filePath) const override;
++private:
+     virtual bool removeDirectory(const std::string& dirPath) override;
+ 
+     NSBundle* getBundle() const;
+diff --git a/cocos/2d/CCFontAtlas.cpp b/cocos/2d/CCFontAtlas.cpp
+index a243849..473f8b9 100644
+--- a/cocos/2d/CCFontAtlas.cpp
++++ b/cocos/2d/CCFontAtlas.cpp
+@@ -115,7 +115,7 @@ FontAtlas::~FontAtlas()
+     delete []_currentPageData;
+
+ #if CC_TARGET_PLATFORM != CC_PLATFORM_WIN32 && CC_TARGET_PLATFORM != CC_PLATFORM_WINRT && CC_TARGET_PLATFORM != CC_PLATFORM_ANDROID
+-    if (_iconv)
++    if (_iconv && _iconv != (iconv_t)-1)
+     {
+         iconv_close(_iconv);
+         _iconv = nullptr;
+diff --git a/cocos/2d/CCFontAtlas.h b/cocos/2d/CCFontAtlas.h
+index 8b29dc6..16910c9 100644
+--- a/cocos/2d/CCFontAtlas.h
++++ b/cocos/2d/CCFontAtlas.h
+@@ -28,6 +28,7 @@
+
+ /// @cond DO_NOT_SHOW
+
++#include <iconv.h>
+ #include <string>
+ #include <unordered_map>
+
+@@ -129,7 +130,7 @@ protected:
+     float _lineHeight;
+     Font* _font;
+     FontFreeType* _fontFreeType;
+-    void* _iconv;
++    iconv_t _iconv;
+
+     // Dynamic GlyphCollection related stuff
+     int _currentPage;

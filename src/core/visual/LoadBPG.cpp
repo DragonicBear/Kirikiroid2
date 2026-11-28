@@ -3,6 +3,7 @@
 #include "MsgIntf.h"
 #include "tjsDictionary.h"
 #include <memory>
+#include <vector>
 
 extern "C" {
 #include "libbpg/libbpg.h"
@@ -47,8 +48,14 @@ void TVPLoadBPG(void* formatdata, void *callbackdata,
 			bpg_decoder_get_line(img.get(), (uint8_t*)scanlinecallback(callbackdata, y));
 		}
 	} else if (glmGrayscale == mode) {
+		std::vector<uint8_t> rgba(static_cast<size_t>(img_info.width) * 4);
 		for (uint32_t y = 0; y < img_info.height; y++) {
-			bpg_decoder_get_gray_line(img.get(), (uint8_t*)scanlinecallback(callbackdata, y));
+			bpg_decoder_get_line(img.get(), rgba.data());
+			auto row = static_cast<uint8_t*>(scanlinecallback(callbackdata, y));
+			for (uint32_t x = 0; x < img_info.width; ++x) {
+				const auto pixel = rgba.data() + size_t(x) * 4;
+				row[x] = (54 * pixel[0] + 183 * pixel[1] + 19 * pixel[2]) >> 8;
+			}
 		}
 	}
 	scanlinecallback(callbackdata, -1); // image was written

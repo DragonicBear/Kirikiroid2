@@ -469,8 +469,7 @@ public:
 			push_back(_Val);
 			return;
 		}
-		_tVectorList_Node &IteratorNode = PointerBuffPtr[it.index];
-		if (IteratorNode.prevIndex == -1) {
+		if (PointerBuffPtr[it.index].prevIndex == -1) {
 			push_front(_Val);
 			return;
 		}
@@ -483,7 +482,9 @@ public:
 		*/
 
 		_ensureCapacity();
-		int currentIndex = UnusedIndexStack.pop_back();
+		_tVectorList_Node &IteratorNode = PointerBuffPtr[it.index];
+		int currentIndex = UnusedIndexStack.back();
+		UnusedIndexStack.pop_back();
 		_tVectorList_Node &Node = PointerBuffPtr[currentIndex];
 		_tVectorList_Node &PrevNode = PointerBuffPtr[IteratorNode.prevIndex];
 		Node.Data = _Val;
@@ -499,8 +500,7 @@ public:
 			push_front(_Val);
 			return;
 		}
-		_tVectorList_Node &IteratorNode = PointerBuffPtr[it.index];
-		if (IteratorNode.nextIndex == -1) {
+		if (PointerBuffPtr[it.index].nextIndex == -1) {
 			push_back(_Val);
 			return;
 		}
@@ -513,7 +513,9 @@ public:
 		*/
 
 		_ensureCapacity();
-		int currentIndex = UnusedIndexStack.pop_back();
+		_tVectorList_Node &IteratorNode = PointerBuffPtr[it.index];
+		int currentIndex = UnusedIndexStack.back();
+		UnusedIndexStack.pop_back();
 		_tVectorList_Node &Node = PointerBuffPtr[currentIndex];
 		_tVectorList_Node &NextNode = PointerBuffPtr[IteratorNode.nextIndex];
 		Node.Data = _Val;

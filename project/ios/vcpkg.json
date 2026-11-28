@@ -1,0 +1,9 @@
+{
+  "name": "kirikiroid2-ios",
+  "version-string": "1.3.9",
+  "dependencies": [
+    "jxrlib", "libarchive", "libjpeg-turbo", "libvorbis", "libwebp", "lz4", "oniguruma",
+    { "name": "opencv4", "default-features": false },
+    "opusfile", "sdl2", "xxhash"
+  ]
+}

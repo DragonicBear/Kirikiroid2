@@ -40,10 +40,7 @@ void LocaleConfigManager::Initialize(const std::string &sysLang) {
 	AllConfig.clear();
 	tinyxml2::XMLDocument doc;
 	std::string xmlData = cocos2d::FileUtils::getInstance()->getStringFromFile(GetFilePath());
-	bool _writeBOM = false;
-	const char* p = xmlData.c_str();
-	p = tinyxml2::XMLUtil::ReadBOM(p, &_writeBOM);
-	doc.ParseDeep((char*)p, nullptr);
+	doc.Parse(xmlData.c_str(), xmlData.size());
 	tinyxml2::XMLElement *rootElement = doc.RootElement();
 	if (rootElement) {
 		for (tinyxml2::XMLElement *item = rootElement->FirstChildElement(); item; item = item->NextSiblingElement()) {

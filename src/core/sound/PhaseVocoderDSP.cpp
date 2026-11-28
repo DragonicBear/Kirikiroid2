@@ -34,7 +34,7 @@
 
 #define _USE_MATH_DEFINES
 #include <math.h>
-#include "MathAlgorithms.h"
+#include "../utils/MathAlgorithms.h"
 #include "PhaseVocoderDSP.h"
 #include "RealFFT.h"
 #include <string.h>
