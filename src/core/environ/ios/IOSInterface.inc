@@ -56,8 +56,11 @@ void TVPObserveIOSLayout() {
 #endif
 }
 
+#include "tjsCommHead.h"
+int TVPCheckArchive(const ttstr &localname);
+
 API_AVAILABLE(ios(14.0))
-@interface KRGameLibrary : UITableViewController {
+@interface KRGameLibrary : UITableViewController <UIDocumentPickerDelegate> {
 @public
 	std::function<void(const std::string &)> launch;
 }
@@ -65,6 +68,8 @@ API_AVAILABLE(ios(14.0))
 @property(nonatomic, copy) NSArray<NSString *> *recent;
 @property(nonatomic, copy) NSArray<NSURL *> *entries;
 @property(nonatomic) BOOL directoryUnavailable;
+@property(nonatomic, copy) NSURL *game;
+@property(nonatomic) NSUInteger loadGeneration;
 @end
 
 @implementation KRGameLibrary
@@ -73,6 +78,7 @@ API_AVAILABLE(ios(14.0))
 	[_directory release];
 	[_recent release];
 	[_entries release];
+	[_game release];
 	[super dealloc];
 }
 #endif
@@ -86,63 +92,149 @@ API_AVAILABLE(ios(14.0))
 	if (@available(iOS 26.0, *)) style = UIBarButtonItemStyleProminent;
 #endif
 	UIBarButtonItem *browse = [[UIBarButtonItem alloc]
-		initWithTitle:NSLocalizedString(@"File Manager", nil) style:style
+		initWithTitle:(self.recent ? @"File Manager" : @"Library") style:style
 		target:self action:@selector(browseFiles)];
 	self.navigationItem.rightBarButtonItem = browse;
 #if !__has_feature(objc_arc)
 	[browse release];
 #endif
+	if (self.recent) {
+		UIBarButtonItem *add = [[UIBarButtonItem alloc] initWithTitle:@"Import Folder" style:UIBarButtonItemStylePlain
+			target:self action:@selector(importFolder)];
+		self.navigationItem.leftBarButtonItem = add;
+#if !__has_feature(objc_arc)
+		[add release];
+#endif
+	}
 	self.tableView.rowHeight = UITableViewAutomaticDimension;
 	self.tableView.estimatedRowHeight = 54;
+}
+
+- (void)viewWillAppear:(BOOL)animated {
+	[super viewWillAppear:animated];
+	[self reloadDirectory];
+}
+
+- (void)reloadDirectory {
 	NSString *directory = self.directory;
+	NSUInteger generation = ++self.loadGeneration;
 	dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-		NSArray *keys = @[NSURLIsDirectoryKey];
-		NSFileManager *files = [NSFileManager defaultManager];
-		NSArray *contents = [files contentsOfDirectoryAtURL:[NSURL fileURLWithPath:directory]
-			includingPropertiesForKeys:keys options:NSDirectoryEnumerationSkipsHiddenFiles error:nullptr];
+		NSFileManager *files = NSFileManager.defaultManager;
+		NSURL *base = [NSURL fileURLWithPath:directory isDirectory:YES];
+		NSArray *contents = [files contentsOfDirectoryAtURL:base includingPropertiesForKeys:@[NSURLIsDirectoryKey]
+			options:NSDirectoryEnumerationSkipsHiddenFiles error:nullptr];
 		NSMutableArray *entries = [NSMutableArray array];
+		NSURL *scriptFolder = nil, *archive = nil;
 		for (NSURL *url in contents) {
-			NSNumber *folder = nil;
-			[url getResourceValue:&folder forKey:NSURLIsDirectoryKey error:nullptr];
-			if (folder.boolValue || [url.pathExtension.lowercaseString isEqualToString:@"xp3"])
+			NSString *name = url.lastPathComponent.lowercaseString;
+			if (!url.hasDirectoryPath && [name isEqual:@"startup.tjs"]) scriptFolder = base;
+			if (!url.hasDirectoryPath && [name isEqual:@"data.xp3"]) archive = url;
+			if (!self.recent || url.hasDirectoryPath || [name.pathExtension isEqual:@"xp3"])
 				[entries addObject:url];
 		}
 		NSArray *sorted = [entries sortedArrayUsingComparator:^NSComparisonResult(NSURL *lhs, NSURL *rhs) {
 			return [lhs.lastPathComponent localizedStandardCompare:rhs.lastPathComponent];
 		}];
 		dispatch_async(dispatch_get_main_queue(), ^{
+			if (generation != self.loadGeneration) return;
 			self.directoryUnavailable = contents == nil;
 			self.entries = sorted;
+			self.game = scriptFolder ?: archive;
 			[self.tableView reloadData];
 		});
 	});
 }
 
+- (void)openFolder:(NSString *)path {
+	KRGameLibrary *child = [[KRGameLibrary alloc] initWithStyle:UITableViewStyleInsetGrouped];
+	child.directory = path;
+	child->launch = launch;
+	[self.navigationController pushViewController:child animated:YES];
+#if !__has_feature(objc_arc)
+	[child release];
+#endif
+}
+
 - (void)browseFiles {
-	[self dismissViewControllerAnimated:YES completion:nil];
+	if (self.recent) [self openFolder:self.directory];
+	else [self.navigationController popToRootViewControllerAnimated:YES];
+}
+
+- (void)importFolder {
+	UIDocumentPickerViewController *picker = [[UIDocumentPickerViewController alloc]
+		initWithDocumentTypes:@[@"public.folder"] inMode:UIDocumentPickerModeOpen];
+	picker.delegate = self;
+	[self presentViewController:picker animated:YES completion:nil];
+#if !__has_feature(objc_arc)
+	[picker release];
+#endif
+}
+
+- (void)message:(NSString *)message {
+	UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Game Library" message:message
+		preferredStyle:UIAlertControllerStyleAlert];
+	[alert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
+	[self presentViewController:alert animated:YES completion:nil];
+}
+
+- (void)documentPicker:(UIDocumentPickerViewController *)controller didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
+	NSURL *source = urls.firstObject;
+	if (!source) return;
+	NSURL *dest = [[NSURL fileURLWithPath:self.directory isDirectory:YES] URLByAppendingPathComponent:source.lastPathComponent];
+	self.navigationItem.leftBarButtonItem.enabled = NO;
+	dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+		BOOL scoped = [source startAccessingSecurityScopedResource];
+		NSFileManager *files = NSFileManager.defaultManager;
+		NSURL *stage = [[NSURL fileURLWithPath:NSTemporaryDirectory() isDirectory:YES] URLByAppendingPathComponent:NSUUID.UUID.UUIDString];
+		__block NSError *error = nil;
+		NSError *coordError = nil;
+		NSFileCoordinator *coord = [[NSFileCoordinator alloc] initWithFilePresenter:nil];
+		[coord coordinateReadingItemAtURL:source options:0 error:&coordError byAccessor:^(NSURL *url) {
+			NSString *path = url.URLByResolvingSymlinksInPath.path;
+			if ([files fileExistsAtPath:dest.path] ||
+				[stage.URLByResolvingSymlinksInPath.path hasPrefix:[path stringByAppendingString:@"/"]]) {
+				error = [NSError errorWithDomain:NSCocoaErrorDomain code:NSFileWriteFileExistsError userInfo:nil];
+			} else if ([files copyItemAtURL:url toURL:stage error:&error]) {
+				[files moveItemAtURL:stage toURL:dest error:&error];
+			}
+		}];
+		[files removeItemAtURL:stage error:nullptr];
+		if (scoped) [source stopAccessingSecurityScopedResource];
+#if !__has_feature(objc_arc)
+		[coord release];
+#endif
+		NSString *failure = (error ?: coordError).localizedDescription;
+		dispatch_async(dispatch_get_main_queue(), ^{
+			self.navigationItem.leftBarButtonItem.enabled = YES;
+			[self reloadDirectory];
+			if (failure) [self message:failure];
+		});
+	});
 }
 
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView {
-	return self.recent.count ? 2 : 1;
+	return 1 + (self.game ? 1 : 0) + (self.recent.count ? 1 : 0);
 }
 
 - (BOOL)isRecentSection:(NSInteger)section {
-	return self.recent.count && section == 0;
+	return self.recent.count && section == (self.game ? 1 : 0);
 }
 
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
+	if (self.game && section == 0) return 1;
 	return [self isRecentSection:section] ? self.recent.count : self.entries.count;
 }
 
 - (NSString *)tableView:(UITableView *)tableView titleForHeaderInSection:(NSInteger)section {
+	if (self.game && section == 0) return nil;
 	return [self isRecentSection:section] ? NSLocalizedString(@"Recently Played", nil) : self.directory.lastPathComponent;
 }
 
 - (NSString *)tableView:(UITableView *)tableView titleForFooterInSection:(NSInteger)section {
-	if ([self isRecentSection:section] || !self.entries) return nil;
+	if ((self.game && section == 0) || [self isRecentSection:section] || !self.entries) return nil;
 	if (self.directoryUnavailable) return NSLocalizedString(@"This folder could not be read.", nil);
 	if (!self.entries.count)
-		return NSLocalizedString(@"Open File Manager to browse other locations. Game folders and XP3 archives appear here.", nil);
+		return NSLocalizedString(@"Use Import Folder in the library to copy a visual novel from Files.", nil);
 	return nil;
 }
 
@@ -154,13 +246,14 @@ API_AVAILABLE(ios(14.0))
 		[cell autorelease];
 #endif
 	}
+	BOOL play = self.game && index.section == 0;
 	BOOL recent = [self isRecentSection:index.section];
-	NSURL *url = recent ? [NSURL fileURLWithPath:self.recent[index.row]] : self.entries[index.row];
-	BOOL folder = !recent && url.hasDirectoryPath;
+	NSURL *url = play ? self.game : recent ? [NSURL fileURLWithPath:self.recent[index.row]] : self.entries[index.row];
+	BOOL folder = !play && !recent && url.hasDirectoryPath;
 	UIListContentConfiguration *content = [cell defaultContentConfiguration];
-	content.text = url.lastPathComponent;
-	content.secondaryText = recent ? url.URLByDeletingLastPathComponent.lastPathComponent : nil;
-	content.image = [UIImage systemImageNamed:folder ? @"folder" : @"play.circle"];
+	content.text = play ? [@"Play " stringByAppendingString:self.directory.lastPathComponent] : url.lastPathComponent;
+	content.secondaryText = play ? (url.hasDirectoryPath ? @"startup.tjs" : url.lastPathComponent) : recent ? url.URLByDeletingLastPathComponent.lastPathComponent : nil;
+	content.image = [UIImage systemImageNamed:folder ? @"folder" : (play || recent || [url.pathExtension.lowercaseString isEqual:@"xp3"] ? @"play.circle" : @"doc")];
 	cell.contentConfiguration = content;
 	cell.accessoryType = folder ? UITableViewCellAccessoryDisclosureIndicator : UITableViewCellAccessoryNone;
 	cell.accessibilityTraits |= UIAccessibilityTraitButton;
@@ -169,17 +262,26 @@ API_AVAILABLE(ios(14.0))
 
 - (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)index {
 	[tableView deselectRowAtIndexPath:index animated:YES];
+	BOOL play = self.game && index.section == 0;
 	BOOL recent = [self isRecentSection:index.section];
-	NSURL *url = recent ? [NSURL fileURLWithPath:self.recent[index.row]] : self.entries[index.row];
-	if (!recent && url.hasDirectoryPath && ![[NSFileManager defaultManager]
-			fileExistsAtPath:[url.path stringByAppendingPathComponent:@"startup.tjs"]]) {
-		KRGameLibrary *child = [[KRGameLibrary alloc] initWithStyle:UITableViewStyleInsetGrouped];
-		child.directory = url.path;
-		child->launch = launch;
-		[self.navigationController pushViewController:child animated:YES];
-#if !__has_feature(objc_arc)
-		[child release];
-#endif
+	NSURL *url = play ? self.game : recent ? [NSURL fileURLWithPath:self.recent[index.row]] : self.entries[index.row];
+	if (!play && !recent && url.hasDirectoryPath) {
+		[self openFolder:url.path];
+		return;
+	}
+	if (!play && !recent && [url.lastPathComponent.lowercaseString isEqual:@"startup.tjs"])
+		url = url.URLByDeletingLastPathComponent;
+	BOOL directory = NO;
+	if (![NSFileManager.defaultManager fileExistsAtPath:url.path isDirectory:&directory]) {
+		[self message:@"This game has moved. Open its folder in the library."];
+		return;
+	}
+	if (recent && directory && ![NSFileManager.defaultManager fileExistsAtPath:[url.path stringByAppendingPathComponent:@"startup.tjs"]]) {
+		[self openFolder:url.path];
+		return;
+	}
+	if (!directory && TVPCheckArchive(url.path.fileSystemRepresentation) != 1) {
+		[self message:@"No startup.tjs was found in this file. Open the game folder and choose its main archive or startup.tjs."];
 		return;
 	}
 	[self dismissViewControllerAnimated:YES completion:^{ self->launch(url.path.fileSystemRepresentation); }];

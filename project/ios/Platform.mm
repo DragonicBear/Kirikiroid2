@@ -22,9 +22,15 @@ static UIViewController *presenter() {
 }
 
 const std::vector<std::string> &TVPGetApplicationHomeDirectory() {
-	static const std::vector<std::string> paths = {
-		NSHomeDirectory().fileSystemRepresentation, NSBundle.mainBundle.bundlePath.fileSystemRepresentation
-	};
+	static const std::vector<std::string> paths = [] {
+		NSURL *documents = [NSFileManager.defaultManager URLsForDirectory:NSDocumentDirectory inDomains:NSUserDomainMask].firstObject;
+		std::vector<std::string> roots;
+		for (NSURL *url in @[documents, [NSURL fileURLWithPath:NSHomeDirectory()], NSBundle.mainBundle.bundleURL]) {
+			roots.emplace_back(url.fileSystemRepresentation);
+			roots.emplace_back(url.URLByResolvingSymlinksInPath.fileSystemRepresentation);
+		}
+		return roots;
+	}();
 	return paths;
 }
 std::vector<std::string> TVPGetDriverPath() {

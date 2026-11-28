@@ -271,11 +271,7 @@ void TVPMainFileSelectorForm::initFromFile()
 void TVPMainFileSelectorForm::presentIOSLibrary() {
 	RefPtr<TVPMainFileSelectorForm> selector(this);
 	TVPPresentIOSLibrary(_HistoryPath, [selector](const std::string &path) {
-		if (!selector->isRunning()) return;
-		if (TVPCheckExistentLocalFolder(path) || TVPCheckArchive(path.c_str()) == 1)
-			selector->startup(path);
-		else
-			TVPShowSimpleMessageBox("The game could not be opened.", "Kirikiroid2");
+		selector->doStartup(path);
 	});
 }
 

@@ -14,8 +14,11 @@ Android storage accessing code from [AmazeFileManager](https://github.com/arpitk
 ### iOS host integration
 
 The iOS launcher uses UIKit to browse the app’s Documents folder and recent games.
-Tap an XP3 archive or a folder containing `startup.tjs` to play. File Manager opens
-the existing browser, preferences, and file tools. The native library requires
+Use **Import Folder** to copy a complete game from Files into the app’s Documents.
+Open its folder and tap **Play** for an extracted game with `startup.tjs` or a
+game packaged as `data.xp3`. Other playable XP3 archives can be tapped directly.
+**File Manager** browses Documents with native navigation. **Library** returns
+to the launcher from any folder. The native library requires
 iOS 14 or later. Build the host with the iOS 26 SDK or later for Liquid Glass
 navigation on supported systems.
 
