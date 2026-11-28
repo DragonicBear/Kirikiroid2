@@ -928,27 +928,20 @@ void TVPExecuteStartupScript()
 		try
 		{
 
-            ttstr place(TVPSearchPlacedPath(TVPStartupScriptName));
-            TVPAddLog(TJS_W("(info) Loading startup script : ") + place);
 			TVPStartupSuccess = false;
-            try {
-                iTJSTextReadStream * stream = TVPCreateTextStreamForRead(place, "");
-                stream->Destruct();
-                TVPExecuteStorage(TVPStartupScriptName);
-				TVPStartupSuccess = true;
-            }
-            catch (...)
-            {
-				if (!TVPIsExistentStorage(TJS_W("System/Initialize.tjs"))) {
-					throw;
-				}
-            }
-			if (TVPStartupSuccess) {
-            } else {
-                // try direct execute initialize.tjs to compatible for some patch
-                TVPExecuteStorage(TJS_W("System/Initialize.tjs"));
-				TVPStartupSuccess = true;
-            }
+			try {
+				ttstr place(TVPSearchPlacedPath(TVPStartupScriptName));
+				TVPAddLog(TJS_W("(info) Loading startup script : ") + place);
+				iTJSTextReadStream *stream = TVPCreateTextStreamForRead(place, "");
+				stream->Destruct();
+				TVPExecuteStorage(TVPStartupScriptName);
+			} catch (...) {
+				const ttstr initialize(TJS_W("System/Initialize.tjs"));
+				if (!TVPIsExistentStorage(initialize)) throw;
+				TVPAddLog(TJS_W("(info) Loading startup script : ") + initialize);
+				TVPExecuteStorage(initialize);
+			}
+			TVPStartupSuccess = true;
 			TVPAddLog(TJS_W("(info) Startup script ended."));
 			try {
 				ttstr patch = TVPGetAppPath() + "AfterStartup.tjs";

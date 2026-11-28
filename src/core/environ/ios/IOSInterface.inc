@@ -280,8 +280,10 @@ API_AVAILABLE(ios(14.0))
 		[self openFolder:url.path];
 		return;
 	}
-	if (!directory && TVPCheckArchive(url.path.fileSystemRepresentation) != 1) {
-		[self message:@"No startup.tjs was found in this file. Open the game folder and choose its main archive or startup.tjs."];
+	// XP3 entry points are resolved after the game's startup options and patches load.
+	if (!directory && ![url.pathExtension.lowercaseString isEqual:@"xp3"] &&
+			TVPCheckArchive(url.path.fileSystemRepresentation) == 0) {
+		[self message:@"This file is not a recognized game archive. Choose the main XP3 archive or an extracted game folder."];
 		return;
 	}
 	[self dismissViewControllerAnimated:YES completion:^{ self->launch(url.path.fileSystemRepresentation); }];
