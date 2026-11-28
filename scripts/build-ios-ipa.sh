@@ -23,15 +23,15 @@ fi
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-archive="$work/Kirikiroid2.xcarchive"
+products="$work/device-products"
 xcodebuild -quiet "$option" "$project" -scheme "$scheme" -configuration Release \
-    -destination 'generic/platform=iOS' -sdk iphoneos -archivePath "$archive" \
-    CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO archive
+    -destination 'generic/platform=iOS' -sdk iphoneos -derivedDataPath "$work/DerivedData" \
+    CONFIGURATION_BUILD_DIR="$products" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
 
 shopt -s nullglob
-apps=("$archive"/Products/Applications/*.app)
+apps=("$products"/*.app)
 if [[ ${#apps[@]} != 1 ]]; then
-    echo "Expected one archived iOS app. Check the shared app scheme and its Archive action." >&2
+    echo "Expected one device app in the Release products. Check the shared app scheme." >&2
     exit 1
 fi
 app=${apps[0]}
@@ -39,6 +39,11 @@ executable=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Info.p
 platform=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleSupportedPlatforms:0' "$app/Info.plist")
 [[ "$platform" == iPhoneOS && -f "$app/$executable" ]] || { echo "Invalid iPhone device app." >&2; exit 1; }
 xcrun lipo -verify_arch arm64 "$app/$executable"
+if [[ "$project" == *build/ios/Kirikiroid2.xcodeproj ]]; then
+    for asset in res/ui/MainFileSelector.csb res/locale/en_us.xml res/DroidSansFallback.ttf; do
+        [[ -s "$app/$asset" ]] || { echo "Missing game resource: $asset" >&2; exit 1; }
+    done
+fi
 
 mkdir "$work/Payload"
 ditto "$app" "$work/Payload/$(basename "$app")"

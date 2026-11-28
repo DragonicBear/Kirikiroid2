@@ -1,6 +1,6 @@
 # p7zip 16.02 supplies the POSIX C++ archive writer. LZMA SDK 16.04 supplies its C decoder.
 file(GLOB sz_c "${SZ}/C/*.c")
-list(FILTER sz_c EXCLUDE REGEX "/(LzFindMt|MtCoder|DllSecur|Bcj2Enc)\\.c$")
+list(FILTER sz_c EXCLUDE REGEX "/(LzFindMt|MtCoder|DllSecur|Bcj2Enc|Ppmd8|Ppmd8Dec|Ppmd8Enc)\\.c$")
 set(SZ_CPP_SRC
   ${SZ}/CPP/7zip/Archive/7z/7zOut.cpp ${SZ}/CPP/7zip/Archive/7z/7zEncode.cpp
   ${SZ}/CPP/7zip/Archive/7z/7zSpecStream.cpp ${SZ}/CPP/7zip/Archive/Common/CoderMixer2.cpp

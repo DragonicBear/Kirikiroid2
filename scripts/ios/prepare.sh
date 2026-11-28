@@ -86,6 +86,12 @@ webp="$deps/cocos/external/webp"
 ports="$deps/packages/arm64-ios-release"
 cp "$ports/lib/libwebp.a" "$webp/prebuilt/ios/libwebp.a"
 cp "$ports/include/webp/"*.h "$webp/include/ios/"
+# Cocos and TurboJPEG also share the JPEG ABI.
+jpeg="$deps/cocos/external/jpeg"
+cp "$ports/lib/libjpeg.a" "$jpeg/prebuilt/ios/libjpeg.a"
+for header in jconfig.h jerror.h jmorecfg.h jpeglib.h; do
+    cp "$ports/include/$header" "$jpeg/include/ios/$header"
+done
 
 xcodebuild -project "$deps/cocos/build/cocos2d_libs.xcodeproj" -target 'libcocos2d iOS' \
     -configuration Release -sdk iphoneos ARCHS=arm64 VALID_ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \

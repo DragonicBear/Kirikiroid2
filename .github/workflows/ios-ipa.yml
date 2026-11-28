@@ -55,7 +55,7 @@ jobs:
         with:
           path: ~/.cache/vcpkg/archives
           key: ${{ steps.ports.outputs.cache-primary-key }}
-      - name: Archive for iPhone and package the IPA
+      - name: Build for iPhone and package the IPA
         env:
           IOS_PROJECT: ${{ inputs.project || 'build/ios/Kirikiroid2.xcodeproj' }}
           IOS_SCHEME: ${{ inputs.scheme || 'Kirikiroid2' }}

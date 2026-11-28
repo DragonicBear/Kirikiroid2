@@ -22,7 +22,7 @@ navigation on supported systems.
 ### Build an iPhone IPA
 
 On GitHub, open **Actions → Build iOS IPA → Run workflow**. The default build
-restores the device dependencies, generates the Xcode project, and archives the
+restores the device dependencies, generates the Xcode project, and builds the
 shared Kirikiroid2 scheme. A successful run uploads an unsigned arm64 IPA. Sign
 the IPA with a matching provisioning profile before installing it on a device.
 
