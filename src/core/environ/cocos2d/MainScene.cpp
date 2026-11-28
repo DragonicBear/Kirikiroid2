@@ -1,4 +1,7 @@
 #include "MainScene.h"
+#if CC_TARGET_PLATFORM == CC_PLATFORM_IOS
+#include "../ios/IOSInterface.h"
+#endif
 #include "cocos2d.h"
 #include "cocos-ext.h"
 #include "tjsCommHead.h"
@@ -1459,6 +1462,11 @@ public:
 	}
 	virtual void rearrangeLayout() {
 		Size sceneSize = TVPMainScene::GetInstance()->getGameNodeSize();
+#if CC_TARGET_PLATFORM == CC_PLATFORM_IOS
+		Rect safe = TVPIOSSafeRect(sceneSize);
+		setPosition(safe.origin);
+		sceneSize = safe.size;
+#endif
 		setContentSize(sceneSize);
 		RootNode->setContentSize(sceneSize);
 		ui::Helper::doLayout(RootNode);
@@ -1577,8 +1585,8 @@ void TVPMainScene::initialize() {
 	auto glview = cocos2d::Director::getInstance()->getOpenGLView();
 	Size screenSize = glview->getFrameSize();
 	Size designSize = glview->getDesignResolutionSize();
-	ScreenRatio = screenSize.height / designSize.height;
-	designSize.width = designSize.height * screenSize.width / screenSize.height;
+	if (screenSize.height > 0 && screenSize.width > 0)
+		designSize.width = designSize.height * screenSize.width / screenSize.height;
 	initWithSize(designSize);
 	addChild(LayerColor::create(Color4B::BLACK, designSize.width, designSize.height));
 	GameNode = cocos2d::Node::create();
@@ -1590,6 +1598,12 @@ void TVPMainScene::initialize() {
 	UINode->setAnchorPoint(Vec2::ZERO);
 	UINode->setPosition(Vec2::ZERO);
 	UISize = designSize;
+#if CC_TARGET_PLATFORM == CC_PLATFORM_IOS
+	safeRect = TVPIOSSafeRect(designSize);
+	UISize = safeRect.size;
+	UINode->setPosition(safeRect.origin);
+	UINode->setContentSize(UISize);
+#endif
 	addChild(UINode, UI_NODE_ORDER);
 	GameNode->setAnchorPoint(Vec2(0, 0));
 	//GameNode->setRotation(-90);
@@ -1762,6 +1776,9 @@ void TVPMainScene::doStartup(float dt, std::string path) {
 	GLubyte handlerOpacity = pGlobalCfgMgr->GetValue<float>("menu_handler_opa", 0.15f) * 255;
 	_gameMenu = TVPGameMainMenu::create(handlerOpacity);
 	GameNode->addChild(_gameMenu, GAME_MENU_ORDER);
+#if CC_TARGET_PLATFORM == CC_PLATFORM_IOS
+	_gameMenu->layoutInRect(safeRect);
+#endif
 	_gameMenu->shrinkWithTime(1);
 	if (_consoleWin) {
 		_consoleWin->removeFromParent();
@@ -1852,6 +1869,44 @@ void TVPMainScene::addLayer(TVPWindowLayer* lay) {
 // 	_currentWindowLayer = lay;
 }
 
+#if CC_TARGET_PLATFORM == CC_PLATFORM_IOS
+void TVPMainScene::refreshIOSLayout(const Size &frameSize) {
+	if (frameSize.width <= 0 || frameSize.height <= 0) return;
+	auto view = Director::getInstance()->getOpenGLView();
+	Size design = TVPIOSDesignSize(frameSize);
+	bool frameChanged = !view->getFrameSize().equals(frameSize);
+	if (frameChanged) view->setFrameSize(frameSize.width, frameSize.height);
+	if (frameChanged || !view->getDesignResolutionSize().equals(design))
+		view->setDesignResolutionSize(design.width, design.height, ResolutionPolicy::SHOW_ALL);
+	Rect next = TVPIOSSafeRect(design);
+	if (next.size.width <= 0 || next.size.height <= 0) return;
+	bool resized = !getContentSize().equals(design);
+	if (!resized && safeRect.equals(next)) return;
+	safeRect = next;
+	if (resized) {
+		setContentSize(design);
+		GameNode->setContentSize(design);
+		for (auto window = _lastWindowLayer; window; window = window->_prevWindow) {
+			window->setViewSize(design);
+			window->RecalcPaintBox();
+		}
+	}
+	UISize = safeRect.size;
+	UINode->setPosition(safeRect.origin);
+	UINode->setContentSize(UISize);
+	for (auto child : UINode->getChildren()) {
+		if (auto form = dynamic_cast<iTVPBaseForm *>(child)) form->rearrangeLayout();
+		else {
+			child->setContentSize(UISize);
+			for (auto nested : child->getChildren())
+				if (auto form = dynamic_cast<iTVPBaseForm *>(nested)) form->rearrangeLayout();
+		}
+	}
+	if (_gameMenu) _gameMenu->layoutInRect(safeRect);
+	if (_windowMgrOverlay) _windowMgrOverlay->rearrangeLayout();
+}
+#endif
+
 void TVPMainScene::rotateUI() {
 	float rot = UINode->getRotation();
 	if (rot < 1) {
@@ -1870,31 +1925,14 @@ void TVPMainScene::setMaskLayTouchBegain(const std::function<bool(cocos2d::Touch
 	_func_mask_layer_touchbegan = func;
 }
 
-static float _getUIScale() {
-	auto glview = Director::getInstance()->getOpenGLView();
-	float factor = (glview->getScaleX() + glview->getScaleY()) / 2;
-	factor /= Device::getDPI(); // inch per pixel
-	Size screenSize = glview->getFrameSize();
-	Size designSize = glview->getDesignResolutionSize();
-	designSize.width = designSize.height * screenSize.width / screenSize.height;
-	screenSize.width = factor * designSize.width;
-#ifdef _WIN32
-	//if (screenSize.width > 3.5433) return 0.35f; // 7 inch @ 16:9 device
-	return 0.35f;
-#endif
-// 	char tmp[128];
-// 	sprintf(tmp, "screenSize.width = %f", (float)screenSize.width);
-// 	TVPPrintLog(tmp);
-// #if CC_PLATFORM_IOS == CC_TARGET_PLATFORM
-// 	return /*sqrtf*/(0.0005f / factor) * screenSize.width;
-// #else
-	return /*sqrtf*/(0.0005f / factor) * screenSize.width;
-//#endif
-}
-
 float TVPMainScene::getUIScale() {
-	static float uiscale = _getUIScale();
-	return uiscale;
+#if CC_TARGET_PLATFORM == CC_PLATFORM_IOS
+	return 0.48f; // 960 design units on the long edge in either orientation
+#elif defined(_WIN32)
+	return 0.35f;
+#else
+	return 0.0005f * GameNode->getContentSize().width;
+#endif
 }
 
 void TVPMainScene::onKeyPressed(EventKeyboard::KeyCode keyCode, Event* event) {

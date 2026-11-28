@@ -390,6 +390,7 @@ TVPBaseFileSelectorForm::FileItemCellImpl* TVPBaseFileSelectorForm::FetchCell(Fi
 		CellModel->retain();
 	}
 	bool selected = _selectedFileIndex.find(idx) != _selectedFileIndex.end();
+	CellModel->setRowWidth(table->getViewSize().width);
 	CellModel->setInfo(idx, CurrentDirList[idx], selected, !_selectedFileIndex.empty());
 	return CellModel;
 }
@@ -425,6 +426,7 @@ Size TVPBaseFileSelectorForm::tableCellSizeForIndex(TableView *table, ssize_t id
 		if (!CellTemplateForSize) {
 			CellTemplateForSize = FetchCell(nullptr, table, idx);
 		} else {
+			CellTemplateForSize->setRowWidth(table->getViewSize().width);
 			CellTemplateForSize->setInfo(idx, CurrentDirList[idx], false, false);
 		}
 		info.CellSize = CellTemplateForSize->getContentSize();
@@ -434,7 +436,14 @@ Size TVPBaseFileSelectorForm::tableCellSizeForIndex(TableView *table, ssize_t id
 
 void TVPBaseFileSelectorForm::rearrangeLayout() {
 	iTVPBaseForm::rearrangeLayout();
-	if (FileList) FileList->setViewSize(FileList->getParent()->getContentSize());
+	if (!FileList) return;
+	Size size = FileList->getParent()->getContentSize();
+	bool widthChanged = FileList->getViewSize().width != size.width;
+	FileList->setViewSize(size);
+	if (widthChanged) {
+		for (auto &info : CurrentDirList) info.CellSize = Size::ZERO;
+		ReloadTableViewAndKeepPos(FileList);
+	}
 }
 
 void TVPBaseFileSelectorForm::onUnselectClicked(cocos2d::Ref *owner)
@@ -979,6 +988,11 @@ void TVPBaseFileSelectorForm::FileItemCellImpl::initFromFile(const char * filena
 	}
 	BgOdd = reader.findController("bg_odd", false);
 	BgEven = reader.findController("bg_even", false);
+}
+
+void TVPBaseFileSelectorForm::FileItemCellImpl::setRowWidth(float width) {
+	OrigCellModelSize.width = width;
+	if (DirIcon) CellTextAreaSize.width = std::max(1.f, width - DirIcon->getContentSize().width);
 }
 
 void TVPBaseFileSelectorForm::FileItemCellImpl::setInfo(int idx, const FileInfo &info, bool selected, bool showSelect) {

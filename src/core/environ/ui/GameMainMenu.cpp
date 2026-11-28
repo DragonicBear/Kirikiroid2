@@ -1,4 +1,8 @@
 #include "GameMainMenu.h"
+#if CC_TARGET_PLATFORM == CC_PLATFORM_IOS
+#include "ui/UILayout.h"
+#include "../ios/IOSInterface.h"
+#endif
 #include "cocos2d/MainScene.h"
 #include "Application.h"
 #include "WindowIntf.h"
@@ -42,21 +46,19 @@ bool TVPGameMainMenu::init() {
 
 	CSBReader reader;
 	_root = reader.Load("ui/GameMenu.csb");
-	Size size = TVPMainScene::GetInstance()->getGameNodeSize();
-	float scale;
-	if (size.width > size.height) {
-		scale = size.height / 720;
-	} else {
-		scale = size.width / 720;
-	}
-	setScale(scale);
-	size.width /= scale;
-	size.height = _root->getContentSize().height;
-	_root->setContentSize(size);
-	ui::Helper::doLayout(_root);
-	addChild(_root);
-
 	_handler = reader.findController("handler");
+	auto size = TVPMainScene::GetInstance()->getGameNodeSize();
+#if CC_TARGET_PLATFORM == CC_PLATFORM_IOS
+	auto clip = Layout::create();
+	clip->setClippingType(Layout::ClippingType::SCISSOR);
+	clip->setClippingEnabled(true);
+	addChild(clip);
+	clip->addChild(_root);
+#else
+	addChild(_root);
+#endif
+	layoutInRect(Rect(0, 0, size.width, size.height));
+
 	//_handler_inactive_opacity = _handler->getOpacity();
 	_eventDispatcher->removeEventListenersForTarget(_handler);
 	EventListenerTouchOneByOne *listener = EventListenerTouchOneByOne::create();
@@ -119,6 +121,22 @@ bool TVPGameMainMenu::init() {
 	});
 
 	return ret;
+}
+
+void TVPGameMainMenu::layoutInRect(const Rect &bounds) {
+	setPosition(bounds.origin);
+	float scale = std::min(bounds.size.width, bounds.size.height) / 720.f;
+	setScale(scale);
+#if CC_TARGET_PLATFORM == CC_PLATFORM_IOS
+	_root->getParent()->setContentSize(Size(bounds.size.width / scale, bounds.size.height / scale));
+#endif
+	_root->setContentSize(Size(bounds.size.width / scale, _root->getContentSize().height));
+	ui::Helper::doLayout(_root);
+#if CC_TARGET_PLATFORM == CC_PLATFORM_IOS
+	float target = TVPIOSMinimumHitSize() / scale;
+	_handler->setContentSize(Size(target, target));
+	_handler->setPositionX(_root->getContentSize().width - target);
+#endif
 }
 
 void TVPGameMainMenu::setMouseIcon(bool bMouse) {

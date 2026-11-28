@@ -10,15 +10,17 @@
 #include "ui/MessageBox.h"
 #include "ui/GlobalPreferenceForm.h"
 #include "CustomFileUtils.h"
+#if CC_TARGET_PLATFORM == CC_PLATFORM_IOS
+#include "../ios/IOSInterface.h"
+#endif
 
 USING_NS_CC;
 
 cocos2d::FileUtils *TVPCreateCustomFileUtils();
 extern "C" void SDL_SetMainReady(void);
 extern std::thread::id TVPMainThreadID;
-static Size designResolutionSize(960, 640);
+
 bool TVPCheckStartupArg();
-cocos2d::FileUtils *TVPCreateCustomFileUtils();
 
 void TVPAppDelegate::applicationWillEnterForeground() {
 	::Application->OnActivate();
@@ -47,14 +49,13 @@ bool TVPAppDelegate::applicationDidFinishLaunching() {
 	}
 	// Set the design resolution
 	Size screenSize = glview->getFrameSize();
-	if (screenSize.width < screenSize.height) {
-		std::swap(screenSize.width, screenSize.height);
-	}
-	Size designSize = designResolutionSize;
-	designSize.height = designSize.width * screenSize.height / screenSize.width;
+#if CC_TARGET_PLATFORM == CC_PLATFORM_IOS
+	Size designSize = TVPIOSDesignSize(screenSize);
+#else
+	if (screenSize.width < screenSize.height) std::swap(screenSize.width, screenSize.height);
+	Size designSize(960, 960 * screenSize.height / screenSize.width);
+#endif
 	glview->setDesignResolutionSize(designSize.width, designSize.height, ResolutionPolicy::SHOW_ALL);
-
-	Size frameSize = glview->getFrameSize();
 
 	std::vector<std::string> searchPath;
 
@@ -84,6 +85,9 @@ bool TVPAppDelegate::applicationDidFinishLaunching() {
 
 	// run
 	director->runWithScene(scene);
+#if CC_TARGET_PLATFORM == CC_PLATFORM_IOS
+	TVPObserveIOSLayout();
+#endif
 
 	//director->getConsole()->listenOnTCP(16006);
 
@@ -91,7 +95,11 @@ bool TVPAppDelegate::applicationDidFinishLaunching() {
 		TVPMainScene::GetInstance()->unschedule("launch");
 		TVPGlobalPreferenceForm::Initialize();
 		if (!TVPCheckStartupArg()) {
-			TVPMainScene::GetInstance()->pushUIForm(TVPMainFileSelectorForm::create());
+			auto selector = TVPMainFileSelectorForm::create();
+			TVPMainScene::GetInstance()->pushUIForm(selector);
+#if CC_TARGET_PLATFORM == CC_PLATFORM_IOS
+			selector->presentIOSLibrary();
+#endif
 		}
 	}, 0, "launch");
 
