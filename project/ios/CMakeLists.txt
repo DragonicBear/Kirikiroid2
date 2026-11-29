@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(Kirikiroid2 LANGUAGES C CXX OBJCXX Swift)
+project(Kirikiroid2 LANGUAGES C CXX OBJCXX)
 set(CMAKE_XCODE_GENERATE_SCHEME ON)
 set(CMAKE_CXX_STANDARD 14)
 set(CMAKE_OBJCXX_STANDARD 14)
@@ -35,9 +35,18 @@ foreach(asset IN LISTS assets)
     set_source_files_properties("${asset}" PROPERTIES MACOSX_PACKAGE_LOCATION "Resources/${dir}")
 endforeach()
 
-add_library(CommandTitles STATIC CommandTitles.swift)
-set_target_properties(CommandTitles PROPERTIES Swift_LANGUAGE_VERSION 5)
-add_executable(Kirikiroid2 MACOSX_BUNDLE Host.mm Platform.mm Settings.mm GameCommands.mm ${engine} ${plugins} ${assets}
+# Compile the Swift translation bridge with its own driver flags. The engine
+# uses forced C headers which the Swift driver cannot consume.
+execute_process(COMMAND xcrun --sdk iphoneos --show-sdk-path OUTPUT_VARIABLE swift_sdk
+    OUTPUT_STRIP_TRAILING_WHITESPACE COMMAND_ERROR_IS_FATAL ANY)
+set(command_titles_object "${CMAKE_CURRENT_BINARY_DIR}/CommandTitles.o")
+add_custom_command(OUTPUT "${command_titles_object}"
+    COMMAND xcrun --sdk iphoneos swiftc -parse-as-library -swift-version 5 -O
+        -target "arm64-apple-ios${CMAKE_OSX_DEPLOYMENT_TARGET}" -sdk "${swift_sdk}"
+        -emit-object "${CMAKE_CURRENT_SOURCE_DIR}/CommandTitles.swift" -o "${command_titles_object}"
+    DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/CommandTitles.swift" VERBATIM)
+set_source_files_properties("${command_titles_object}" PROPERTIES GENERATED TRUE EXTERNAL_OBJECT TRUE)
+add_executable(Kirikiroid2 MACOSX_BUNDLE "${command_titles_object}" Host.mm Platform.mm Settings.mm GameCommands.mm ${engine} ${plugins} ${assets}
     "${CORE}/environ/cocos2d/CustomFileUtils.mm" "${CORE}/environ/win32/SystemControl.cpp"
     "${CORE}/msg/win32/MsgImpl.cpp" "${CORE}/msg/win32/OptionsDesc.cpp"
     "${ROOT}/src/plugins/ncbind/ncbind.cpp")
@@ -45,6 +54,7 @@ set_source_files_properties("${CORE}/visual/LoadJXR.cpp" PROPERTIES COMPILE_DEFI
 set_source_files_properties(Host.mm Platform.mm Settings.mm GameCommands.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
 set_target_properties(Kirikiroid2 PROPERTIES
     MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_SOURCE_DIR}/Info.plist"
+    XCODE_ATTRIBUTE_ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES YES
     XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER org.kirikiroid2.player
     XCODE_ATTRIBUTE_TARGETED_DEVICE_FAMILY "1,2"
     XCODE_ATTRIBUTE_INSTALL_PATH "/Applications"
@@ -63,7 +73,6 @@ target_include_directories(Kirikiroid2 PRIVATE ${includes} "${CORE}" "${CORE}/en
     "${COCOS}/external/freetype2/include/ios/freetype2" "${COCOS}/external/png/include/ios"
     "${COCOS}/external/webp/include/ios")
 include(SevenZip.cmake)
-target_link_libraries(Kirikiroid2 PRIVATE CommandTitles)
 target_link_options(Kirikiroid2 PRIVATE "-ObjC" "-weak_framework" "Translation")
 set_target_properties(Kirikiroid2 PROPERTIES XCODE_ATTRIBUTE_LIBRARY_SEARCH_PATHS "$(inherited) $(SDKROOT)/usr/lib/swift $(TOOLCHAIN_DIR)/usr/lib/swift/iphoneos")
 # All ports in this prefix were built for arm64-iphoneos. Use full paths to avoid host libraries.
