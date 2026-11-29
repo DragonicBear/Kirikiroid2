@@ -58,6 +58,11 @@ set_source_files_properties("${CORE}/visual/LoadJXR.cpp" PROPERTIES COMPILE_DEFI
 set_source_files_properties(Host.mm Platform.mm Settings.mm GameCommands.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
 set_target_properties(Kirikiroid2 PROPERTIES
     MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_SOURCE_DIR}/Info.plist"
+    # The IPA packages the build product directly. LiveContainer loads this
+    # executable as a guest, so bundled fallbacks must be relative to its image.
+    BUILD_WITH_INSTALL_RPATH TRUE
+    INSTALL_RPATH "/usr/lib/swift;@loader_path/Frameworks"
+    INSTALL_RPATH_USE_LINK_PATH FALSE
     XCODE_ATTRIBUTE_ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES YES
     XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER org.kirikiroid2.player
     XCODE_ATTRIBUTE_TARGETED_DEVICE_FAMILY "1,2"
