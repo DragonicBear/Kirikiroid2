@@ -39,9 +39,13 @@ endforeach()
 # uses forced C headers which the Swift driver cannot consume.
 execute_process(COMMAND xcrun --sdk iphoneos --show-sdk-path OUTPUT_VARIABLE swift_sdk
     OUTPUT_STRIP_TRAILING_WHITESPACE COMMAND_ERROR_IS_FATAL ANY)
+execute_process(COMMAND xcrun --sdk iphoneos --find swiftc OUTPUT_VARIABLE swift_compiler
+    OUTPUT_STRIP_TRAILING_WHITESPACE COMMAND_ERROR_IS_FATAL ANY)
+get_filename_component(swift_bin "${swift_compiler}" DIRECTORY)
+get_filename_component(swift_runtime "${swift_bin}/../lib/swift/iphoneos" ABSOLUTE)
 set(command_titles_object "${CMAKE_CURRENT_BINARY_DIR}/CommandTitles.o")
 add_custom_command(OUTPUT "${command_titles_object}"
-    COMMAND xcrun --sdk iphoneos swiftc -parse-as-library -swift-version 5 -O
+    COMMAND "${swift_compiler}" -parse-as-library -swift-version 5 -O
         -target "arm64-apple-ios${CMAKE_OSX_DEPLOYMENT_TARGET}" -sdk "${swift_sdk}"
         -emit-object "${CMAKE_CURRENT_SOURCE_DIR}/CommandTitles.swift" -o "${command_titles_object}"
     DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/CommandTitles.swift" VERBATIM)
@@ -74,7 +78,7 @@ target_include_directories(Kirikiroid2 PRIVATE ${includes} "${CORE}" "${CORE}/en
     "${COCOS}/external/webp/include/ios")
 include(SevenZip.cmake)
 target_link_options(Kirikiroid2 PRIVATE "-ObjC" "-weak_framework" "Translation")
-set_target_properties(Kirikiroid2 PROPERTIES XCODE_ATTRIBUTE_LIBRARY_SEARCH_PATHS "$(inherited) $(SDKROOT)/usr/lib/swift $(TOOLCHAIN_DIR)/usr/lib/swift/iphoneos")
+target_link_directories(Kirikiroid2 PRIVATE "${swift_runtime}" "${swift_sdk}/usr/lib/swift")
 # All ports in this prefix were built for arm64-iphoneos. Use full paths to avoid host libraries.
 file(GLOB port_archives "${PORTS}/lib/*.a" "${PORTS}/lib/manual-link/*.a")
 target_link_libraries(Kirikiroid2 PRIVATE "${NATIVE}/lib/libcocos2d iOS.a"
