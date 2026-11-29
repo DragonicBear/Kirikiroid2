@@ -42,7 +42,9 @@ void TVPAddClassHandler( const tjs_char* name, iTJSDispatch2* (*handler)(iTJSDis
 //---------------------------------------------------------------------------
 void TVPCauseAtInstallExtensionClass( iTJSDispatch2 *global )
 {
+	#ifndef CC_TARGET_OS_IPHONE
 	if(TVPAtInstallClass) return;
+#endif
 	TVPAtInstallClass = true;
 
 	if( TVPAtClassInstallInfos ) {
@@ -55,8 +57,10 @@ void TVPCauseAtInstallExtensionClass( iTJSDispatch2 *global )
 			dsp->Release();
 			global->PropSet(TJS_MEMBERENSURE|TJS_IGNOREPROP, i->Name, NULL, &val, global);
 		}
+#ifndef CC_TARGET_OS_IPHONE
 		delete TVPAtClassInstallInfos;
 		TVPAtClassInstallInfos = NULL;
+#endif
 	}
 }
 //---------------------------------------------------------------------------

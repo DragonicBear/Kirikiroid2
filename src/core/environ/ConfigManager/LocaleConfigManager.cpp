@@ -34,9 +34,13 @@ const std::string &LocaleConfigManager::GetText(const std::string &tid) {
 }
 
 void LocaleConfigManager::Initialize(const std::string &sysLang) {
+	#ifdef CC_TARGET_OS_IPHONE
+	currentLangCode = "en_us";
+#else
 	// override by global configured lang
 	currentLangCode = GlobalConfigManager::GetInstance()->GetValue<std::string>("user_language", "");
 	if (currentLangCode.empty()) currentLangCode = sysLang;
+#endif
 	AllConfig.clear();
 	tinyxml2::XMLDocument doc;
 	std::string xmlData = cocos2d::FileUtils::getInstance()->getStringFromFile(GetFilePath());

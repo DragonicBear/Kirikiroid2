@@ -47,12 +47,6 @@ std::string TVPGetPackageVersionString() {
 	return version.UTF8String ?: "";
 }
 std::string TVPGetCurrentLanguage() {
-	NSString *language = NSLocale.preferredLanguages.firstObject.lowercaseString;
-	if ([language hasPrefix:@"ja"]) return "ja_jp";
-	if ([language hasPrefix:@"zh"]) {
-		return [language containsString:@"hant"] || [language containsString:@"tw"] ||
-			[language containsString:@"hk"] ? "zh_tw" : "zh_cn";
-	}
 	return "en_us";
 }
 bool TVPCreateFolders(const ttstr &path) {

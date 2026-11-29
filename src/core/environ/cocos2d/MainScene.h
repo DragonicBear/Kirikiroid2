@@ -44,6 +44,8 @@ public:
 	cocos2d::Size getGameNodeSize() { return GameNode->getContentSize(); }
 	void rotateUI();
 #if CC_TARGET_PLATFORM == CC_PLATFORM_IOS
+	void setCursorSize(float value);
+	void toggleWindowManager();
 	void refreshIOSLayout(const cocos2d::Size &frameSize);
 #endif
 

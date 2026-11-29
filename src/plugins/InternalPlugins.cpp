@@ -3,7 +3,8 @@
 
 void TVPLoadInternalPlugins()
 {
-    ncbAutoRegister::AllRegist();
+    static const bool indexed = [] { ncbAutoRegister::AllRegist(); return true; }();
+    (void)indexed;
 	ncbAutoRegister::LoadModule(TJS_W("xp3filter.dll"));
     //InitPlugin_CSVParser();
 }

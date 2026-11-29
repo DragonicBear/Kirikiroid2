@@ -278,6 +278,13 @@ bool TVPShellExecute(const ttstr &target, const ttstr &param)
 //---------------------------------------------------------------------------
 
 static tTJSVariant RegisterData;
+#ifdef CC_TARGET_OS_IPHONE
+void TVPResetGameSystemValues() {
+	RegisterData.Clear();
+	TVPAppTitle.Clear();
+	TVPAppTitleInit = false;
+}
+#endif
 ttstr TVPGetAppDataPath();
 void TVPExecuteStorage(const ttstr &name, tTJSVariant *result, bool isexpression,
 	const tjs_char * modestr);
@@ -1088,7 +1095,7 @@ TJS_BEGIN_NATIVE_PROP_DECL(exeName)
 {
 	TJS_BEGIN_NATIVE_PROP_GETTER
 	{
-		static ttstr exename(TVPNormalizeStorageName(ExePath()));
+		ttstr exename(TVPNormalizeStorageName(ExePath()));
 		*result = exename;
 		return TJS_S_OK;
 	}

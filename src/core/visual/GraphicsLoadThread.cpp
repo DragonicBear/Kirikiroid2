@@ -89,6 +89,7 @@ tTVPAsyncImageLoader::tTVPAsyncImageLoader()
 }
 tTVPAsyncImageLoader::~tTVPAsyncImageLoader() {
 	ExitRequest();
+	Resume(); // Startup may have failed before the loader was resumed.
 	WaitFor();
 	EventQueue.Deallocate();
 	while( CommandQueue.size() > 0 ) {

@@ -1506,6 +1506,11 @@ void TVPTerminateAsync(int code)
 //---------------------------------------------------------------------------
 void TVPTerminateSync(int code)
 {
+	// Unwind the script before releasing its VM on the outer scene update.
+#ifdef CC_TARGET_OS_IPHONE
+	TVPTerminateAsync(code);
+	throw EAbort(TJS_W("Game ended"));
+#endif
 	// do synchronous temination of application (never return)
 	TVPSystemUninit();
 	TVPExitApplication(code);
@@ -1646,6 +1651,18 @@ std::vector <ttstr> TVPProgramArguments;
 static bool TVPProgramArgumentsInit = false;
 static tjs_int TVPCommandLineArgumentGeneration = 0;
 static bool TVPDataPathDirectoryEnsured = false;
+#ifdef CC_TARGET_OS_IPHONE
+void TVPResetGameOptions() {
+	TVPProgramArguments.clear();
+	TVPProgramArgumentsInit = TVPDataPathDirectoryEnsured = false;
+	++TVPCommandLineArgumentGeneration;
+	TVPNativeDataPath.Clear();
+	TVPDataPath.Clear();
+	TVPProjectDir.Clear();
+	TVPNativeProjectDir.Clear();
+	TVPArchiveDelimiter = '>';
+}
+#endif
 //---------------------------------------------------------------------------
 tjs_int TVPGetCommandLineArgumentGeneration() { return TVPCommandLineArgumentGeneration; }
 //---------------------------------------------------------------------------

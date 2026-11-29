@@ -92,8 +92,8 @@ API_AVAILABLE(ios(14.0))
 	if (@available(iOS 26.0, *)) style = UIBarButtonItemStyleProminent;
 #endif
 	UIBarButtonItem *browse = [[UIBarButtonItem alloc]
-		initWithTitle:(self.recent ? @"File Manager" : @"Library") style:style
-		target:self action:@selector(browseFiles)];
+		initWithTitle:(self.recent ? @"Settings" : @"Library") style:style
+		target:self action:@selector(openNavigationItem)];
 	self.navigationItem.rightBarButtonItem = browse;
 #if !__has_feature(objc_arc)
 	[browse release];
@@ -155,8 +155,8 @@ API_AVAILABLE(ios(14.0))
 #endif
 }
 
-- (void)browseFiles {
-	if (self.recent) [self openFolder:self.directory];
+- (void)openNavigationItem {
+	if (self.recent) TVPShowIOSSettings();
 	else [self.navigationController popToRootViewControllerAnimated:YES];
 }
 
@@ -260,6 +260,42 @@ API_AVAILABLE(ios(14.0))
 	return cell;
 }
 
+- (UISwipeActionsConfiguration *)tableView:(UITableView *)tableView trailingSwipeActionsConfigurationForRowAtIndexPath:(NSIndexPath *)index {
+	if (!self.recent || (self.game && index.section == 0) || [self isRecentSection:index.section]) return nil;
+	NSURL *folder = self.entries[index.row];
+	if (!folder.hasDirectoryPath) return nil;
+	UIContextualAction *remove = [UIContextualAction contextualActionWithStyle:UIContextualActionStyleDestructive
+		title:@"Delete" handler:^(UIContextualAction *action, UIView *view, void (^finish)(BOOL)) {
+			finish(NO);
+			NSString *title = [NSString stringWithFormat:@"Delete “%@”?", folder.lastPathComponent];
+			UIAlertController *alert = [UIAlertController alertControllerWithTitle:title
+				message:@"This removes the library folder, including any saves inside it." preferredStyle:UIAlertControllerStyleAlert];
+			[alert addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+			[alert addAction:[UIAlertAction actionWithTitle:@"Delete Folder" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *unused) {
+				dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+					NSError *error = nil;
+					BOOL removed = [NSFileManager.defaultManager removeItemAtURL:folder error:&error];
+					dispatch_async(dispatch_get_main_queue(), ^{
+						if (!removed) [self message:error.localizedDescription];
+						else {
+							extern void TVPRemoveIOSFolderHistory(const std::string &);
+							TVPRemoveIOSFolderHistory(folder.path.fileSystemRepresentation);
+							NSString *prefix = [folder.path stringByAppendingString:@"/"];
+							self.recent = [self.recent filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(NSString *path, NSDictionary *bindings) {
+								return ![path isEqualToString:folder.path] && ![path hasPrefix:prefix];
+							}]];
+						}
+						[self reloadDirectory];
+					});
+				});
+			}]];
+			[self presentViewController:alert animated:YES completion:nil];
+		}];
+	UISwipeActionsConfiguration *config = [UISwipeActionsConfiguration configurationWithActions:@[remove]];
+	config.performsFirstActionWithFullSwipe = NO;
+	return config;
+}
+
 - (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)index {
 	[tableView deselectRowAtIndexPath:index animated:YES];
 	BOOL play = self.game && index.section == 0;
@@ -298,7 +334,7 @@ void TVPPresentIOSLibrary(const std::deque<std::string> &recent,
 		const std::function<bool(const std::string &)> &launch) {
 	if (@available(iOS 14.0, *)) {
 		UIViewController *host = TVPRenderView().window.rootViewController;
-		if (!host || host.presentedViewController) return;
+		if (!host) return;
 		KRGameLibrary *library = [[KRGameLibrary alloc] initWithStyle:UITableViewStyleInsetGrouped];
 		library.directory = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject;
 		NSMutableArray *paths = [NSMutableArray array];
@@ -310,7 +346,13 @@ void TVPPresentIOSLibrary(const std::deque<std::string> &recent,
 		library->launch = launch;
 		UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:library];
 		nav.modalPresentationStyle = UIModalPresentationFullScreen;
-		[host presentViewController:nav animated:NO completion:nil];
+		void (^presentLibrary)(void) = ^{ [host presentViewController:nav animated:NO completion:nil]; };
+		if (host.presentedViewController.isBeingDismissed && host.presentedViewController.transitionCoordinator) {
+			[host.presentedViewController.transitionCoordinator animateAlongsideTransition:nil
+				completion:^(id<UIViewControllerTransitionCoordinatorContext> context) { presentLibrary(); }];
+		} else if (host.presentedViewController) {
+			[host dismissViewControllerAnimated:NO completion:presentLibrary];
+		} else presentLibrary();
 #if !__has_feature(objc_arc)
 		[nav release];
 		[library release];

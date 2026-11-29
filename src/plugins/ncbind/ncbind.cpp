@@ -30,3 +30,14 @@ bool ncbAutoRegister::LoadModule(const ttstr &_name)
 	}
 	return false;
 }
+void ncbAutoRegister::UnloadGameModules() {
+	for (const auto &name : TVPRegisteredPlugins) {
+		const auto &module = _internal_plugins.at(name);
+		for (int line = LINE_COUNT - 1; line >= 0; --line) {
+			const auto &list = module.lists[line];
+			for (auto it = list.rbegin(); it != list.rend(); ++it) (*it)->Unregist();
+		}
+	}
+	TVPRegisteredPlugins.clear();
+}
+void TVPUnloadGamePlugins() { ncbAutoRegister::UnloadGameModules(); }

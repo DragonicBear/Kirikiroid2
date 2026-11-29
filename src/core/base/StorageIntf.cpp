@@ -1390,6 +1390,14 @@ void TVPClearStorageCaches()
 }
 //---------------------------------------------------------------------------
 
+#ifdef CC_TARGET_OS_IPHONE
+void TVPResetGameStorage() {
+	TVPAutoPathList.clear();
+	TVPClearStorageCaches();
+	TVPClearArchiveCache();
+}
+#endif
+
 void TVPRemoveFromStorageCache(const ttstr &name) {
 	TVPAutoPathCache.Delete(name);
 }

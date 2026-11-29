@@ -268,6 +268,13 @@ void TVPMainFileSelectorForm::initFromFile()
 }
 
 #if CC_TARGET_PLATFORM == CC_PLATFORM_IOS
+void TVPRemoveIOSFolderHistory(const std::string &folder) {
+	const auto prefix = folder + "/";
+	_HistoryPath.erase(std::remove_if(_HistoryPath.begin(), _HistoryPath.end(), [&](const std::string &path) {
+		return path == folder || path.compare(0, prefix.size(), prefix) == 0;
+	}), _HistoryPath.end());
+	_SaveHistory();
+}
 void TVPMainFileSelectorForm::presentIOSLibrary() {
 	_LoadHistory();
 	_HistoryPath.erase(std::remove_if(_HistoryPath.begin(), _HistoryPath.end(), [](const std::string &path) {

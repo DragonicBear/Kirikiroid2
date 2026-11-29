@@ -926,6 +926,14 @@ static void TVPDestroyContinuousHandlerVector()
 	TVPContinuousHandlerVector.clear();
 }
 
+#ifdef CC_TARGET_OS_IPHONE
+void TVPResetGameEvents() {
+	TVPDestroyContinuousHandlerVector();
+	TVPDestroyEventQueue();
+	TVPWinUpdateEventQueue.clear();
+	TVPEventDisabled = TVPEventInterrupting = TVPProcessContinuousHandlerEventFlag = false;
+}
+#endif
 static tTVPAtExit TVPDestroyContinuousHandlerVectorAtExit
 	(TVP_ATEXIT_PRI_PREPARE, TVPDestroyContinuousHandlerVector);
 //---------------------------------------------------------------------------

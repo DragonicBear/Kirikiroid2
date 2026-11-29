@@ -584,6 +584,23 @@ void TVPUninitScriptEngine()
 //---------------------------------------------------------------------------
 // TVPRestartScriptEngine
 //---------------------------------------------------------------------------
+#ifdef CC_TARGET_OS_IPHONE
+void TVPResetGameScripts() {
+	if (TVPScriptEngine) {
+		extern void TVPUnloadGamePlugins();
+		extern void TVPSetXP3FilterScript(ttstr);
+		extern void TVPResetGameSystemValues();
+		TVPResetGameSystemValues();
+		TVPUnloadGamePlugins();
+		TVPSetXP3FilterScript(ttstr());
+		TVPRemoveCompactEventHook(&TVPTJSGCCallback);
+		TVPScriptEngine->Shutdown();
+		TVPUninitScriptEngine();
+	}
+	TVPScriptEngineInit = TVPScriptEngineUninit = false;
+	TVPStartupScriptName = TJS_W("startup.tjs");
+}
+#endif
 void TVPRestartScriptEngine()
 {
 	TVPUninitScriptEngine();

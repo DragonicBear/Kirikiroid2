@@ -35,12 +35,12 @@ foreach(asset IN LISTS assets)
     set_source_files_properties("${asset}" PROPERTIES MACOSX_PACKAGE_LOCATION "Resources/${dir}")
 endforeach()
 
-add_executable(Kirikiroid2 MACOSX_BUNDLE Host.mm Platform.mm ${engine} ${plugins} ${assets}
+add_executable(Kirikiroid2 MACOSX_BUNDLE Host.mm Platform.mm Settings.mm ${engine} ${plugins} ${assets}
     "${CORE}/environ/cocos2d/CustomFileUtils.mm" "${CORE}/environ/win32/SystemControl.cpp"
     "${CORE}/msg/win32/MsgImpl.cpp" "${CORE}/msg/win32/OptionsDesc.cpp"
     "${ROOT}/src/plugins/ncbind/ncbind.cpp")
 set_source_files_properties("${CORE}/visual/LoadJXR.cpp" PROPERTIES COMPILE_DEFINITIONS "__ANSI__;DISABLE_PERF_MEASUREMENT")
-set_source_files_properties(Host.mm Platform.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+set_source_files_properties(Host.mm Platform.mm Settings.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
 set_target_properties(Kirikiroid2 PROPERTIES
     MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_SOURCE_DIR}/Info.plist"
     XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER org.kirikiroid2.player

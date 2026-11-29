@@ -419,7 +419,11 @@ void TVP_tTVPXP3ArchiveExtractionFilter_CONVENTION
 }
 
 void TVPSetXP3FilterScript(ttstr content) {
+	std::lock_guard<std::mutex> lock(_decoders_mtx);
 	if (sXP3FilterScript != content) {
+		_ManagedFilterInited = false;
+		for (auto decoder : _cached_decoders) delete decoder;
+		_cached_decoders.clear();
 		for (auto it : _thread_decoders) {
 			delete it.second;
 		}

@@ -513,8 +513,15 @@ ttstr TVPGetAppPath()
 	static ttstr exepath(TVPExtractStoragePath(TVPNormalizeStorageName(ExePath())));
 	return exepath;
 #endif
+#ifdef CC_TARGET_OS_IPHONE
+	ttstr selected = TVPNormalizeStorageName(TVPNativeProjectDir);
+	if (TVPCheckExistentLocalFolder(TVPNativeProjectDir) && selected.GetLastChar() != '/')
+		selected += TJS_W("/");
+	return TVPExtractStoragePath(selected);
+#else
 	static ttstr apppath(TVPExtractStoragePath(TVPProjectDir));
 	return apppath;
+#endif
 }
 //---------------------------------------------------------------------------
 
