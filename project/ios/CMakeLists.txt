@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(Kirikiroid2 LANGUAGES C CXX OBJCXX)
+project(Kirikiroid2 LANGUAGES C CXX OBJCXX Swift)
 set(CMAKE_XCODE_GENERATE_SCHEME ON)
 set(CMAKE_CXX_STANDARD 14)
 set(CMAKE_OBJCXX_STANDARD 14)
@@ -35,12 +35,14 @@ foreach(asset IN LISTS assets)
     set_source_files_properties("${asset}" PROPERTIES MACOSX_PACKAGE_LOCATION "Resources/${dir}")
 endforeach()
 
-add_executable(Kirikiroid2 MACOSX_BUNDLE Host.mm Platform.mm Settings.mm ${engine} ${plugins} ${assets}
+add_library(CommandTitles STATIC CommandTitles.swift)
+set_target_properties(CommandTitles PROPERTIES Swift_LANGUAGE_VERSION 5)
+add_executable(Kirikiroid2 MACOSX_BUNDLE Host.mm Platform.mm Settings.mm GameCommands.mm ${engine} ${plugins} ${assets}
     "${CORE}/environ/cocos2d/CustomFileUtils.mm" "${CORE}/environ/win32/SystemControl.cpp"
     "${CORE}/msg/win32/MsgImpl.cpp" "${CORE}/msg/win32/OptionsDesc.cpp"
     "${ROOT}/src/plugins/ncbind/ncbind.cpp")
 set_source_files_properties("${CORE}/visual/LoadJXR.cpp" PROPERTIES COMPILE_DEFINITIONS "__ANSI__;DISABLE_PERF_MEASUREMENT")
-set_source_files_properties(Host.mm Platform.mm Settings.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+set_source_files_properties(Host.mm Platform.mm Settings.mm GameCommands.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
 set_target_properties(Kirikiroid2 PROPERTIES
     MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_SOURCE_DIR}/Info.plist"
     XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER org.kirikiroid2.player
@@ -61,7 +63,9 @@ target_include_directories(Kirikiroid2 PRIVATE ${includes} "${CORE}" "${CORE}/en
     "${COCOS}/external/freetype2/include/ios/freetype2" "${COCOS}/external/png/include/ios"
     "${COCOS}/external/webp/include/ios")
 include(SevenZip.cmake)
-target_link_options(Kirikiroid2 PRIVATE "-ObjC")
+target_link_libraries(Kirikiroid2 PRIVATE CommandTitles)
+target_link_options(Kirikiroid2 PRIVATE "-ObjC" "-weak_framework" "Translation")
+set_target_properties(Kirikiroid2 PROPERTIES XCODE_ATTRIBUTE_LIBRARY_SEARCH_PATHS "$(inherited) $(SDKROOT)/usr/lib/swift $(TOOLCHAIN_DIR)/usr/lib/swift/iphoneos")
 # All ports in this prefix were built for arm64-iphoneos. Use full paths to avoid host libraries.
 file(GLOB port_archives "${PORTS}/lib/*.a" "${PORTS}/lib/manual-link/*.a")
 target_link_libraries(Kirikiroid2 PRIVATE "${NATIVE}/lib/libcocos2d iOS.a"

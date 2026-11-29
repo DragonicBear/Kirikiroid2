@@ -4,6 +4,9 @@
 #include "ui/UIListView.h"
 #include "ui/UIText.h"
 #include "MenuItemImpl.h"
+#if CC_TARGET_PLATFORM == CC_PLATFORM_IOS
+#include "../ios/IOSInterface.h"
+#endif
 #include "ui/UIHelper.h"
 #include "tjsGlobalStringMap.h"
 
@@ -108,5 +111,9 @@ cocos2d::ui::Widget * TVPInGameMenuForm::createMenuItem(int idx, tTJSNI_MenuItem
 }
 
 void TVPShowPopMenu(tTJSNI_MenuItem* menu) {
+	#if CC_TARGET_PLATFORM == CC_PLATFORM_IOS
+	TVPShowIOSGameCommands(menu);
+#else
 	TVPMainScene::GetInstance()->pushUIForm(TVPInGameMenuForm::create(std::string(), menu));
+#endif
 }

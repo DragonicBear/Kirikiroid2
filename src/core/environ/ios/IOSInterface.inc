@@ -156,7 +156,7 @@ API_AVAILABLE(ios(14.0))
 }
 
 - (void)openNavigationItem {
-	if (self.recent) TVPShowIOSSettings();
+	if (self.recent) TVPPushIOSSettings(self.navigationController);
 	else [self.navigationController popToRootViewControllerAnimated:YES];
 }
 

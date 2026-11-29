@@ -34,7 +34,8 @@ static iSysConfigManager *preferences(NSString *key) {
 - (void)viewDidLoad {
 	[super viewDidLoad];
 	self.title = @"Settings";
-	self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:@"Done"
+	if (self.navigationController.viewControllers.firstObject == self)
+		self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:@"Done"
 		style:UIBarButtonItemStyleDone target:self action:@selector(done)];
 	self.tableView.keyboardDismissMode = UIScrollViewKeyboardDismissModeOnDrag;
 }
@@ -113,6 +114,10 @@ static iSysConfigManager *preferences(NSString *key) {
 }
 @end
 
+void TVPPushIOSSettings(UINavigationController *library) {
+	[library pushViewController:[[KRSettings alloc] initWithStyle:UITableViewStyleInsetGrouped] animated:YES];
+}
+
 void TVPShowIOSSettings() {
 	KRSettings *settings = [[KRSettings alloc] initWithStyle:UITableViewStyleInsetGrouped];
 	UINavigationController *navigation = [[UINavigationController alloc] initWithRootViewController:settings];
@@ -146,6 +151,7 @@ static UIMenu *gameMenu() {
 }
 
 void TVPSetIOSGameMenuVisible(bool visible) {
+	if (!visible) TVPCloseIOSGameCommands();
 	[gameButton removeFromSuperview];
 	gameButton = nil;
 	if (!visible) return;
