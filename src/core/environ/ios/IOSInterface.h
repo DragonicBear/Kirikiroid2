@@ -24,5 +24,14 @@ inline cocos2d::Rect TVPIOSContentRect(const cocos2d::Size &design, const cocos2
 cocos2d::Rect TVPIOSSafeRect(const cocos2d::Size &designSize);
 float TVPIOSMinimumHitSize();
 void TVPObserveIOSLayout();
+#ifdef __OBJC__
+@class UINavigationController;
+void TVPPushIOSSettings(UINavigationController *library);
+#endif
+class tTJSNI_MenuItem;
+void TVPShowIOSGameCommands(tTJSNI_MenuItem *root);
+void TVPCloseIOSGameCommands();
+void TVPShowIOSSettings();
+void TVPSetIOSGameMenuVisible(bool visible);
 void TVPPresentIOSLibrary(const std::deque<std::string> &recent,
-	const std::function<void(const std::string &)> &launch);
+	const std::function<bool(const std::string &)> &launch);

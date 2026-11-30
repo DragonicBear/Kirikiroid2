@@ -13,6 +13,7 @@
 #include "tjsNative.h"
 #include "ThreadIntf.h"
 #include <condition_variable>
+#include <atomic>
 #include "pthread.h"
 
 
@@ -21,7 +22,7 @@
 //---------------------------------------------------------------------------
 class tTVPThread
 {
-	bool Terminated;
+	std::atomic<bool> Terminated;
 	pthread_t Handle;
 	//DWORD ThreadId;
 	std::mutex _mutex; // for suspend
@@ -65,6 +66,7 @@ class tTVPThreadEvent
 {
 	std::condition_variable Handle;
 	std::mutex Mutex;
+	bool signaled = false;
 
 public:
 	void Set();

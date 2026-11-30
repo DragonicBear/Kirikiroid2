@@ -776,6 +776,7 @@ public:
 
 		// not exist in the cache
 		tTVPArchive *arc = TVPOpenArchive(name, true);
+		if (!arc) TVPThrowExceptionMessage(TVPCannotOpenStorage, name);
 		tHolder holder(arc);
 		ArchiveCache.AddWithHash(name, hash, holder);
 		return arc;
@@ -784,6 +785,46 @@ public:
 private:
 
 } TVPArchiveCache;
+// Some distributions keep the entire game inside one directory in the archive.
+ttstr TVPFindWrappedGameDirectory(const ttstr &project, const ttstr &startup)
+{
+	if (project.IsEmpty() || project.GetLastChar() != TVPArchiveDelimiter) return ttstr();
+	ttstr archiveName(project.c_str(), project.GetLen() - 1);
+	tTVPArchive *arc = TVPArchiveCache.Get(archiveName);
+	try {
+		std::string prefix;
+		const tjs_uint count = arc->GetCount();
+		TVPAddLog(ttstr("(startup) Archive entries: ") + ttstr((tjs_int64)count));
+		for (tjs_uint i = 0; i < count; ++i) {
+			const std::string name = arc->GetName(i).AsStdString();
+			if (i < 6) TVPAddLog(ttstr("(startup) Entry: ") + arc->GetName(i));
+			if (i == 0) prefix = name.substr(0, name.rfind('/') + 1);
+			while (!prefix.empty() && name.compare(0, prefix.size(), prefix) != 0) {
+				prefix.pop_back();
+				prefix.resize(prefix.rfind('/') + 1);
+			}
+			if (prefix.empty() && i >= 5) break;
+		}
+		ttstr script(startup), init("system/initialize.tjs");
+		tTVPArchive::NormalizeInArchiveStorageName(script);
+		while (!prefix.empty()) {
+			ttstr dir(prefix);
+			if (arc->IsExistent(dir + script) || arc->IsExistent(dir + init)) {
+				ttstr result = project + dir;
+				arc->Release();
+				return result;
+			}
+			prefix.pop_back();
+			prefix.resize(prefix.rfind('/') + 1);
+		}
+	} catch (...) {
+		arc->Release();
+		throw;
+	}
+	arc->Release();
+	return ttstr();
+}
+
 static void TVPClearArchiveCache() { TVPArchiveCache.Clear(); }
 static tTVPAtExit TVPClearArchiveCacheAtExit
 	(TVP_ATEXIT_PRI_SHUTDOWN, TVPClearArchiveCache);
@@ -1348,6 +1389,14 @@ void TVPClearStorageCaches()
 	TVPClearAutoPathCache();
 }
 //---------------------------------------------------------------------------
+
+#ifdef CC_TARGET_OS_IPHONE
+void TVPResetGameStorage() {
+	TVPAutoPathList.clear();
+	TVPClearStorageCaches();
+	TVPClearArchiveCache();
+}
+#endif
 
 void TVPRemoveFromStorageCache(const ttstr &name) {
 	TVPAutoPathCache.Delete(name);

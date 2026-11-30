@@ -268,15 +268,19 @@ void TVPMainFileSelectorForm::initFromFile()
 }
 
 #if CC_TARGET_PLATFORM == CC_PLATFORM_IOS
+void TVPRemoveIOSFolderHistory(const std::string &folder) {
+	const auto prefix = folder + "/";
+	_HistoryPath.erase(std::remove_if(_HistoryPath.begin(), _HistoryPath.end(), [&](const std::string &path) {
+		return path == folder || path.compare(0, prefix.size(), prefix) == 0;
+	}), _HistoryPath.end());
+	_SaveHistory();
+}
 void TVPMainFileSelectorForm::presentIOSLibrary() {
-	RefPtr<TVPMainFileSelectorForm> selector(this);
-	TVPPresentIOSLibrary(_HistoryPath, [selector](const std::string &path) {
-		if (!selector->isRunning()) return;
-		if (TVPCheckExistentLocalFolder(path) || TVPCheckArchive(path.c_str()) == 1)
-			selector->startup(path);
-		else
-			TVPShowSimpleMessageBox("The game could not be opened.", "Kirikiroid2");
-	});
+	_LoadHistory();
+	_HistoryPath.erase(std::remove_if(_HistoryPath.begin(), _HistoryPath.end(), [](const std::string &path) {
+		return !TVPCheckExistentLocalFile(path) && !TVPCheckExistentLocalFolder(path);
+	}), _HistoryPath.end());
+	TVPPresentIOSLibrary(_HistoryPath, doStartup);
 }
 
 void TVPMainFileSelectorForm::rearrangeLayout() {
@@ -322,12 +326,11 @@ void TVPMainFileSelectorForm::startup(const std::string &path) {
 	}
 }
 
-void TVPMainFileSelectorForm::doStartup(const std::string &path) {
-	if (TVPMainScene::GetInstance()->startupFrom(path)) {
-		if (GlobalConfigManager::GetInstance()->GetValue<bool>("remember_last_path", true)) {
-			_AddHistory(path);
-		}
-	}
+bool TVPMainFileSelectorForm::doStartup(const std::string &path) {
+	if (!TVPMainScene::GetInstance()->startupFrom(path)) return false;
+	if (GlobalConfigManager::GetInstance()->GetValue<bool>("remember_last_path", true))
+		_AddHistory(path);
+	return true;
 }
 
 std::string TVPGetOpenGLInfo();

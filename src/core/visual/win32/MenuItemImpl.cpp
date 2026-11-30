@@ -32,35 +32,12 @@ iTJSDispatch2* TVPGetMenuDispatch(tTVInteger hWnd) {
 	}
 	return NULL;
 }
-static void DelMenuDispatch(tTVInteger hWnd) {
-	MENU_LIST.erase(hWnd);
-}
-static bool _IsWindow(tTVInteger hWnd) {
-	tjs_int count = TVPGetWindowCount();
-	for (tjs_int i = 0; i < count; ++i) {
-		if (TVPGetWindowListAt(i) == (tTJSNI_Window*)(hWnd))
-			return true;
-	}
-	return false;
-}
-
-static void UpdateMenuList() {
-	std::map<tTVInteger, iTJSDispatch2*>::iterator i = MENU_LIST.begin();
-	for (; i != MENU_LIST.end();) {
-		tTVInteger hWnd = i->first;
-		bool exist = _IsWindow(hWnd);
-		if (exist == false) {
-			// 屡になくなったWindow
-			std::map<tTVInteger, iTJSDispatch2*>::iterator target = i;
-			i++;
-			iTJSDispatch2* menu = target->second;
-			MENU_LIST.erase(target);
-			menu->Release();
-			//TVPDeleteAcceleratorKeyTable(hWnd);
-		} else {
-			i++;
-		}
-	}
+void TVPReleaseWindowMenu(tTJSNI_Window *window) {
+	auto it = MENU_LIST.find((tTVInteger)(tjs_intptr_t)window);
+	if (it == MENU_LIST.end()) return;
+	iTJSDispatch2 *menu = it->second;
+	MENU_LIST.erase(it);
+	menu->Release();
 }
 
 class WindowMenuProperty : public tTJSDispatch {
@@ -72,7 +49,6 @@ class WindowMenuProperty : public tTJSDispatch {
 		tTVInteger hWnd = var.AsInteger();
 		iTJSDispatch2* menu = TVPGetMenuDispatch(hWnd);
 		if (menu == NULL) {
-			UpdateMenuList();
 			menu = TVPCreateMenuItemObject(objthis);
 			AddMenuDispatch(hWnd, menu);
 		}
@@ -82,7 +58,7 @@ class WindowMenuProperty : public tTJSDispatch {
 	tjs_error TJS_INTF_METHOD PropSet(tjs_uint32 flag, const tjs_char *membername, tjs_uint32 *hint, const tTJSVariant *param, iTJSDispatch2 *objthis) {
 		return TJS_E_ACCESSDENYED;
 	}
-} *gWindowMenuProperty;
+};
 
 //---------------------------------------------------------------------------
 // tTJSNI_MenuItem
@@ -420,7 +396,7 @@ tTJSNativeInstance *tTJSNC_MenuItem::CreateNativeInstance()
 //---------------------------------------------------------------------------
 // TVPCreateNativeClass_MenuItem
 //---------------------------------------------------------------------------
-tTJSNativeClass * TVPCreateNativeClass_MenuItem()
+tTJSNativeClass * TVPCreateNativeClass_MenuItem(iTJSDispatch2 *windowClass)
 {
 	tTJSNativeClass *cls = new tTJSNC_MenuItem();
 	static tjs_uint32 TJS_NCM_CLASSID;
@@ -468,38 +444,20 @@ TJS_BEGIN_NATIVE_PROP_DECL(keycodeToText)
 TJS_END_NATIVE_STATIC_PROP_DECL_OUTER(cls, keycodeToText)
 //---------------------------------------------------------------------------
 
-	if (!textToKeycodeMap) {
-		CreateShortCutKeyCodeTable();
+	if (!textToKeycodeMap) CreateShortCutKeyCodeTable();
 
-		tTJSVariant val;
-
-		iTJSDispatch2 * global = TVPGetScriptDispatch();
-
-		{
-			gWindowMenuProperty = new WindowMenuProperty();
-			val = tTJSVariant(gWindowMenuProperty);
-			gWindowMenuProperty->Release();
-			tTJSVariant win;
-			if (TJS_SUCCEEDED(global->PropGet(0, TJS_W("Window"), NULL, &win, global))) {
-				iTJSDispatch2* obj = win.AsObjectNoAddRef();
-				obj->PropSet(TJS_MEMBERENSURE, TJS_W("menu"), NULL, &val, obj);
-				win.Clear();
-			}
-			val.Clear();
-
-			//-----------------------------------------------------------------------
-			iTJSDispatch2 * tjsclass = TVPCreateNativeClass_MenuItem();
-			val = tTJSVariant(tjsclass);
-			tjsclass->Release();
-			global->PropSet(TJS_MEMBERENSURE, TJS_W("MenuItem"), NULL, &val, global);
-			//-----------------------------------------------------------------------
-
-		}
-
-		global->Release();
-	}
-
+	// Each script VM creates its own Window class, including on an in-app relaunch.
+	auto *property = new WindowMenuProperty();
+	tTJSVariant value(property);
+	property->Release();
+	windowClass->PropSet(TJS_MEMBERENSURE | TJS_IGNOREPROP, TJS_W("menu"), nullptr, &value, windowClass);
 	return cls;
 }
 //---------------------------------------------------------------------------
 
+
+void TVPResetMenuShortcuts() {
+	if (textToKeycodeMap) textToKeycodeMap->Release();
+	if (keycodeToTextList) keycodeToTextList->Release();
+	textToKeycodeMap = keycodeToTextList = nullptr;
+}

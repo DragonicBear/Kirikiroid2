@@ -1,6 +1,7 @@
 #include "MainScene.h"
 #if CC_TARGET_PLATFORM == CC_PLATFORM_IOS
 #include "../ios/IOSInterface.h"
+#include "ui/MainFileSelectorForm.h"
 #endif
 #include "cocos2d.h"
 #include "cocos-ext.h"
@@ -50,10 +51,18 @@ class TVPWindowLayer;
 static TVPWindowLayer *_lastWindowLayer, *_currentWindowLayer;
 class TVPWindowManagerOverlay;
 static TVPWindowManagerOverlay *_windowMgrOverlay = nullptr;
+#if CC_TARGET_PLATFORM == CC_PLATFORM_IOS
+// Modal scripts may pump nested frames. Release a VM only after its callers unwind.
+static unsigned gameCallDepth = 0;
+struct GameCallScope {
+	GameCallScope() { ++gameCallDepth; }
+	~GameCallScope() { --gameCallDepth; }
+};
+#endif
 static TVPConsoleWindow* _consoleWin = nullptr;
 static float _touchMoveThresholdSq;
 static cocos2d::Node *_mouseCursor;
-static float _mouseCursorScale;
+static float _mouseCursorScale, _mouseCursorBaseScale;
 static Vec2 _mouseTouchPoint, _mouseBeginPoint;
 static std::set<Touch*> _mouseTouches;
 static tTVPMouseButton _mouseBtn;
@@ -1765,21 +1774,32 @@ void TVPMainScene::doStartup(float dt, std::string path) {
 	auto glview = cocos2d::Director::getInstance()->getOpenGLView();
 	Size screenSize = glview->getFrameSize();
 	float scale = screenSize.height / getContentSize().height;
+#if CC_TARGET_PLATFORM == CC_PLATFORM_IOS
+	// Preserve the modal-window startup lifecycle without displaying the engine log.
+	_consoleWin->setVisible(false);
+#endif
 	_consoleWin->setScale(1 / scale);
 	_consoleWin->setContentSize(getContentSize() * scale);
 	_consoleWin->setFontSize(16);
 	GameNode->addChild(_consoleWin, GAME_CONSOLE_ORDER);
+#if CC_TARGET_PLATFORM == CC_PLATFORM_IOS
+	GameCallScope starting;
+#endif
 	::Application->StartApplication(path);
+#if CC_TARGET_PLATFORM == CC_PLATFORM_IOS
+	if (TVPTerminated) { scheduleUpdate(); return; }
+#endif
 	// update one frame
 	update(0);
 	//_ResotreGLStatues(); // already in update()
+#if CC_TARGET_PLATFORM == CC_PLATFORM_IOS
+	TVPSetIOSGameMenuVisible(true);
+#else
 	GLubyte handlerOpacity = pGlobalCfgMgr->GetValue<float>("menu_handler_opa", 0.15f) * 255;
 	_gameMenu = TVPGameMainMenu::create(handlerOpacity);
 	GameNode->addChild(_gameMenu, GAME_MENU_ORDER);
-#if CC_TARGET_PLATFORM == CC_PLATFORM_IOS
-	_gameMenu->layoutInRect(safeRect);
-#endif
 	_gameMenu->shrinkWithTime(1);
+#endif
 	if (_consoleWin) {
 		_consoleWin->removeFromParent();
 		_consoleWin = nullptr;
@@ -1811,6 +1831,32 @@ extern ttstr TVPGetErrorDialogTitle();
 void TVPOnError();
 tjs_uint TVPGetGraphicCacheTotalBytes();
 void TVPMainScene::update(float delta) {
+#if CC_TARGET_PLATFORM == CC_PLATFORM_IOS
+	if (TVPTerminated) {
+		if (gameCallDepth) return;
+		GameCallScope ending;
+		unscheduleUpdate();
+		detachWithIME();
+		TVPSetIOSGameMenuVisible(false);
+		::Application->EndGameSession();
+		stopAllActions();
+		UINode->removeAllChildren();
+		GameNode->removeAllChildren();
+		_consoleWin = nullptr;
+		_mouseCursor = nullptr;
+		_fpsLabel = nullptr;
+		_windowMgrOverlay = nullptr;
+		_currentWindowLayer = nullptr;
+		_virutalMouseMode = _mouseClickedDown = false;
+		_mouseTouches.clear();
+		memset(_scancode, 0, sizeof(_scancode));
+		Device::setKeepScreenOn(false);
+		Director::getInstance()->setAnimationInterval(1.0 / 60);
+		TVPMainFileSelectorForm::presentIOSLibrary();
+		return;
+	}
+	GameCallScope running;
+#endif
 	::Application->Run();
 //	if (_currentWindowLayer) _currentWindowLayer->UpdateOverlay();
 	iTVPTexture2D::RecycleProcess();
@@ -1870,6 +1916,15 @@ void TVPMainScene::addLayer(TVPWindowLayer* lay) {
 }
 
 #if CC_TARGET_PLATFORM == CC_PLATFORM_IOS
+void TVPMainScene::setCursorSize(float value) {
+	if (_mouseCursor) {
+		_mouseCursorScale = _mouseCursorBaseScale * convertCursorScale(value);
+		_mouseCursor->setScale(_mouseCursorScale);
+	}
+}
+void TVPMainScene::toggleWindowManager() {
+	showWindowManagerOverlay(!_windowMgrOverlay);
+}
 void TVPMainScene::refreshIOSLayout(const Size &frameSize) {
 	if (frameSize.width <= 0 || frameSize.height <= 0) return;
 	auto view = Director::getInstance()->getOpenGLView();
@@ -2047,13 +2102,13 @@ void TVPMainScene::showWindowManagerOverlay(bool bVisible) {
 			if (_currentWindowLayer && _currentWindowLayer->in_mode_) return;
 			_windowMgrOverlay = TVPWindowManagerOverlay::create();
 			GameNode->addChild(_windowMgrOverlay, GAME_WINMGR_ORDER);
-			_gameMenu->setVisible(false);
+			if (_gameMenu) _gameMenu->setVisible(false);
 		}
 	} else {
 		if (_windowMgrOverlay) {
 			_windowMgrOverlay->removeFromParent();
 			_windowMgrOverlay = nullptr;
-			_gameMenu->setVisible(true);
+			if (_gameMenu) _gameMenu->setVisible(true);
 		}
 	}
 }
@@ -2096,7 +2151,8 @@ void TVPMainScene::showVirtualMouseCursor(bool bVisible) {
 		_mouseCursor = TVPCreateCUR();
 		if (!_mouseCursor) return;
 
-		_mouseCursorScale = _mouseCursor->getScale() *
+		_mouseCursorBaseScale = _mouseCursor->getScale();
+		_mouseCursorScale = _mouseCursorBaseScale *
 			convertCursorScale(IndividualConfigManager::GetInstance()->GetValue<float>("vcursor_scale", 0.5f));
 		_mouseCursor->setScale(_mouseCursorScale);
 		GameNode->addChild(_mouseCursor, GAME_WINMGR_ORDER);

@@ -95,6 +95,9 @@ public:
 	tTVPApplication();
 	~tTVPApplication();
 	bool StartApplication(ttstr path);
+#ifdef CC_TARGET_OS_IPHONE
+	void EndGameSession();
+#endif
 	void Run();
 	void ProcessMessages();
 

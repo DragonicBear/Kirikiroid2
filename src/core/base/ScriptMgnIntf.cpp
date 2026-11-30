@@ -547,7 +547,7 @@ void TVPInitScriptEngine()
 
 	windowclass->PropSet(TJS_MEMBERENSURE|TJS_IGNOREPROP|TJS_STATICMEMBER,
 		TJS_W("PassThroughDrawDevice"), NULL, &val, windowclass); // compatible for old version kr2
-	REGISTER_OBJECT(MenuItem, TVPCreateNativeClass_MenuItem()); // register "menu" to windowclass
+	REGISTER_OBJECT(MenuItem, TVPCreateNativeClass_MenuItem(windowclass)); // register "menu" to windowclass
 
 	// Add Extension Classes
 	TVPCauseAtInstallExtensionClass( global );
@@ -584,6 +584,24 @@ void TVPUninitScriptEngine()
 //---------------------------------------------------------------------------
 // TVPRestartScriptEngine
 //---------------------------------------------------------------------------
+#ifdef CC_TARGET_OS_IPHONE
+void TVPResetGameScripts() {
+	if (TVPScriptEngine) {
+		extern void TVPUnloadGamePlugins();
+		extern void TVPSetXP3FilterScript(ttstr);
+		extern void TVPResetGameSystemValues();
+		TVPResetGameSystemValues();
+		TVPResetMenuShortcuts();
+		TVPUnloadGamePlugins();
+		TVPSetXP3FilterScript(ttstr());
+		TVPRemoveCompactEventHook(&TVPTJSGCCallback);
+		TVPScriptEngine->Shutdown();
+		TVPUninitScriptEngine();
+	}
+	TVPScriptEngineInit = TVPScriptEngineUninit = false;
+	TVPStartupScriptName = TJS_W("startup.tjs");
+}
+#endif
 void TVPRestartScriptEngine()
 {
 	TVPUninitScriptEngine();
@@ -928,27 +946,29 @@ void TVPExecuteStartupScript()
 		try
 		{
 
-            ttstr place(TVPSearchPlacedPath(TVPStartupScriptName));
-            TVPAddLog(TJS_W("(info) Loading startup script : ") + place);
 			TVPStartupSuccess = false;
-            try {
-                iTJSTextReadStream * stream = TVPCreateTextStreamForRead(place, "");
-                stream->Destruct();
-                TVPExecuteStorage(TVPStartupScriptName);
-				TVPStartupSuccess = true;
-            }
-            catch (...)
-            {
-				if (!TVPIsExistentStorage(TJS_W("System/Initialize.tjs"))) {
-					throw;
+			if (TVPProjectDir.GetLastChar() == TVPArchiveDelimiter &&
+				!TVPIsExistentStorage(TVPStartupScriptName) &&
+				!TVPIsExistentStorage(TJS_W("System/Initialize.tjs"))) {
+				const ttstr wrapped = TVPFindWrappedGameDirectory(TVPProjectDir, TVPStartupScriptName);
+				if (!wrapped.IsEmpty()) {
+					TVPSetCurrentDirectory(wrapped);
+					TVPProjectDir = wrapped;
 				}
-            }
-			if (TVPStartupSuccess) {
-            } else {
-                // try direct execute initialize.tjs to compatible for some patch
-                TVPExecuteStorage(TJS_W("System/Initialize.tjs"));
-				TVPStartupSuccess = true;
-            }
+			}
+			try {
+				ttstr place(TVPSearchPlacedPath(TVPStartupScriptName));
+				TVPAddLog(TJS_W("(info) Loading startup script : ") + place);
+				iTJSTextReadStream *stream = TVPCreateTextStreamForRead(place, "");
+				stream->Destruct();
+				TVPExecuteStorage(TVPStartupScriptName);
+			} catch (...) {
+				const ttstr initialize(TJS_W("System/Initialize.tjs"));
+				if (!TVPIsExistentStorage(initialize)) throw;
+				TVPAddLog(TJS_W("(info) Loading startup script : ") + initialize);
+				TVPExecuteStorage(initialize);
+			}
+			TVPStartupSuccess = true;
 			TVPAddLog(TJS_W("(info) Startup script ended."));
 			try {
 				ttstr patch = TVPGetAppPath() + "AfterStartup.tjs";

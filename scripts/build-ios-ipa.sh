@@ -40,6 +40,20 @@ platform=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleSupportedPlatforms:0' "$ap
 [[ "$platform" == iPhoneOS && -f "$app/$executable" ]] || { echo "Invalid iPhone device app." >&2; exit 1; }
 xcrun lipo "$app/$executable" -verify_arch arm64
 if [[ "$project" == *build/ios/Kirikiroid2.xcodeproj ]]; then
+    # Prefer iOS's Swift runtime, then the guest's back-deployment libraries.
+    runpaths=$(xcrun otool -arch arm64 -l "$app/$executable" | awk '
+        $1 == "cmd" { rpath = ($2 == "LC_RPATH") }
+        rpath && $1 == "path" { print $2 }
+    ')
+    if ! awk '
+        $0 == "/usr/lib/swift" { system_path = NR }
+        $0 == "@loader_path/Frameworks" { guest_path = NR }
+        /^\// && $0 != "/usr/lib/swift" { host_path = 1 }
+        END { exit !(system_path && guest_path > system_path && !host_path) }
+    ' <<< "$runpaths"; then
+        echo "Invalid Swift runtime search paths in the iPhone executable: $runpaths" >&2
+        exit 1
+    fi
     for asset in res/ui/MainFileSelector.csb res/locale/en_us.xml res/DroidSansFallback.ttf; do
         [[ -s "$app/$asset" ]] || { echo "Missing game resource: $asset" >&2; exit 1; }
     done

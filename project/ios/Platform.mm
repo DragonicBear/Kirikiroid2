@@ -22,9 +22,15 @@ static UIViewController *presenter() {
 }
 
 const std::vector<std::string> &TVPGetApplicationHomeDirectory() {
-	static const std::vector<std::string> paths = {
-		NSHomeDirectory().fileSystemRepresentation, NSBundle.mainBundle.bundlePath.fileSystemRepresentation
-	};
+	static const std::vector<std::string> paths = [] {
+		NSURL *documents = [NSFileManager.defaultManager URLsForDirectory:NSDocumentDirectory inDomains:NSUserDomainMask].firstObject;
+		std::vector<std::string> roots;
+		for (NSURL *url in @[documents, [NSURL fileURLWithPath:NSHomeDirectory()], NSBundle.mainBundle.bundleURL]) {
+			roots.emplace_back(url.fileSystemRepresentation);
+			roots.emplace_back(url.URLByResolvingSymlinksInPath.fileSystemRepresentation);
+		}
+		return roots;
+	}();
 	return paths;
 }
 std::vector<std::string> TVPGetDriverPath() {
@@ -41,12 +47,6 @@ std::string TVPGetPackageVersionString() {
 	return version.UTF8String ?: "";
 }
 std::string TVPGetCurrentLanguage() {
-	NSString *language = NSLocale.preferredLanguages.firstObject.lowercaseString;
-	if ([language hasPrefix:@"ja"]) return "ja_jp";
-	if ([language hasPrefix:@"zh"]) {
-		return [language containsString:@"hant"] || [language containsString:@"tw"] ||
-			[language containsString:@"hk"] ? "zh_tw" : "zh_cn";
-	}
 	return "en_us";
 }
 bool TVPCreateFolders(const ttstr &path) {
@@ -170,4 +170,17 @@ int TVPShowSimpleInputBox(ttstr &text, const ttstr &caption, const ttstr &messag
 	int answer = prompt(string(caption.AsStdString()), string(message.AsStdString()), buttonTitles(buttons), &value);
 	if (answer >= 0) text = value.UTF8String;
 	return answer;
+}
+
+void TVPShowIOSStartupError(const ttstr &error, const ttstr &selected, const ttstr &project, const ttstr &log) {
+	NSURL *documents = [NSFileManager.defaultManager URLsForDirectory:NSDocumentDirectory inDomains:NSUserDomainMask].firstObject;
+	NSURL *file = [documents URLByAppendingPathComponent:@"Kirikiroid2-startup.txt"];
+	NSString *report = [NSString stringWithFormat:@"Kirikiroid2 build %@\nSelected: %@\nProject: %@\nError: %@\n%@",
+		[NSBundle.mainBundle objectForInfoDictionaryKey:@"CFBundleVersion"], string(selected.AsStdString()),
+		string(project.AsStdString()), string(error.AsStdString()), string(log.AsStdString())];
+	BOOL saved = [report writeToURL:file atomically:YES encoding:NSUTF8StringEncoding error:nullptr];
+	NSString *detail = string(error.AsStdString());
+	if (saved) detail = [detail stringByAppendingString:@"\n\nReport saved in Documents/Kirikiroid2-startup.txt."];
+	if (prompt(@"Game could not start", detail, @[@"Close", @"Copy Report"], nullptr) == 1)
+		UIPasteboard.generalPasteboard.string = report;
 }

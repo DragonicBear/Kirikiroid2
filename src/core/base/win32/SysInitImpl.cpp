@@ -956,7 +956,15 @@ void TVPBeforeSystemInit()
 	if (TVPGetCommandLine(TJS_W("-arcdelim"), &v))
 		TVPArchiveDelimiter = ttstr(v)[0];
 
+#ifdef CC_TARGET_OS_IPHONE
+	// UIKit passes the guest container's native path with its original case.
+	const bool isArchive = TVPCheckExistentLocalFile(TVPNativeProjectDir);
+	if (!isArchive && !TVPCheckExistentLocalFolder(TVPNativeProjectDir))
+		TVPThrowExceptionMessage(TVPCannotFindStorage, TVPNativeProjectDir);
+	if (isArchive) {
+#else
 	if (TVPIsExistentStorageNoSearchNoNormalize(TVPProjectDir)) {
+#endif
 		TVPProjectDir += TVPArchiveDelimiter;
 	} else {
 		TVPProjectDir += TJS_W("/");
@@ -1498,6 +1506,11 @@ void TVPTerminateAsync(int code)
 //---------------------------------------------------------------------------
 void TVPTerminateSync(int code)
 {
+	// Unwind the script before releasing its VM on the outer scene update.
+#ifdef CC_TARGET_OS_IPHONE
+	TVPTerminateAsync(code);
+	throw EAbort(TJS_W("Game ended"));
+#endif
 	// do synchronous temination of application (never return)
 	TVPSystemUninit();
 	TVPExitApplication(code);
@@ -1638,6 +1651,18 @@ std::vector <ttstr> TVPProgramArguments;
 static bool TVPProgramArgumentsInit = false;
 static tjs_int TVPCommandLineArgumentGeneration = 0;
 static bool TVPDataPathDirectoryEnsured = false;
+#ifdef CC_TARGET_OS_IPHONE
+void TVPResetGameOptions() {
+	TVPProgramArguments.clear();
+	TVPProgramArgumentsInit = TVPDataPathDirectoryEnsured = false;
+	++TVPCommandLineArgumentGeneration;
+	TVPNativeDataPath.Clear();
+	TVPDataPath.Clear();
+	TVPProjectDir.Clear();
+	TVPNativeProjectDir.Clear();
+	TVPArchiveDelimiter = '>';
+}
+#endif
 //---------------------------------------------------------------------------
 tjs_int TVPGetCommandLineArgumentGeneration() { return TVPCommandLineArgumentGeneration; }
 //---------------------------------------------------------------------------

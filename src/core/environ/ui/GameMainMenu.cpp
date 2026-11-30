@@ -41,6 +41,18 @@ TVPGameMainMenu * TVPGameMainMenu::create(GLubyte opa) {
 iTJSDispatch2* TVPGetMenuDispatch(tTVInteger hWnd);
 tTJSNI_Window *TVPGetActiveWindow();
 
+void TVPOpenGameCommands() {
+	iTJSDispatch2 *menuobj = TVPGetMenuDispatch((tjs_intptr_t)TVPGetActiveWindow());
+	tTJSNI_MenuItem *menu = nullptr;
+	if (menuobj) menuobj->NativeInstanceSupport(TJS_NIS_GETINSTANCE, tTJSNC_MenuItem::ClassID, (iTJSNativeInstance**)&menu);
+	#if CC_TARGET_PLATFORM == CC_PLATFORM_IOS
+	TVPShowIOSGameCommands(menu);
+#else
+	if (menu && !menu->GetChildren().empty())
+		TVPMainScene::GetInstance()->pushUIForm(TVPInGameMenuForm::create("Game Menu", menu));
+#endif
+}
+
 bool TVPGameMainMenu::init() {
 	bool ret = Node::init();
 
@@ -78,13 +90,7 @@ bool TVPGameMainMenu::init() {
 	_eventDispatcher->addEventListenerWithSceneGraphPriority(listener, _root);
 
 	reader.findWidget("btn_gamemenu")->addClickEventListener([this](Ref*){
-		iTJSDispatch2 *menuobj = TVPGetMenuDispatch((tjs_intptr_t)TVPGetActiveWindow());
-		if (!menuobj) return;
-		tTJSNI_MenuItem *menu;
-		menuobj->NativeInstanceSupport(TJS_NIS_GETINSTANCE,
-			tTJSNC_MenuItem::ClassID, (iTJSNativeInstance**)&menu);
-		if (!menu->GetChildren().empty())
-			TVPMainScene::GetInstance()->pushUIForm(TVPInGameMenuForm::create("GameMenu", menu));
+		TVPOpenGameCommands();
 		shrink();
 	});
 

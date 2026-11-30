@@ -130,7 +130,9 @@ protected:
 	*/
 };
 //---------------------------------------------------------------------------
-extern tTJSNativeClass * TVPCreateNativeClass_MenuItem();
+extern tTJSNativeClass * TVPCreateNativeClass_MenuItem(iTJSDispatch2 *windowClass);
+void TVPReleaseWindowMenu(tTJSNI_Window *window);
+void TVPResetMenuShortcuts();
 	/*
 		implement this in each platform.
 		this must return a proper instance of tTJSNC_MenuItem.

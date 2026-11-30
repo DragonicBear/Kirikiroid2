@@ -56,9 +56,9 @@ tTVPThread::~tTVPThread()
 void * tTVPThread::StartProc(void * arg)
 {
 	tTVPThread* _this = ((tTVPThread*)arg);
-	if (_this->Suspended) {
+	{
 		std::unique_lock<std::mutex> lk(_this->_mutex);
-		_this->_cond.wait(lk);
+		_this->_cond.wait(lk, [_this] { return !_this->Suspended; });
 	}
 	_this->Execute();
 	TVPOnThreadExited();
@@ -118,7 +118,10 @@ void tTVPThread::SetPriority(tTVPThreadPriority pri)
 //---------------------------------------------------------------------------
 void tTVPThread::Resume()
 {
-	Suspended = false;
+	{
+		std::lock_guard<std::mutex> lock(_mutex);
+		Suspended = false;
+	}
 	_cond.notify_one();
 	//while((tjs_int32)ResumeThread(Handle) > 1) ;
 }
@@ -136,6 +139,7 @@ void tTVPThread::Resume()
 void tTVPThreadEvent::Set()
 {
 	std::unique_lock<std::mutex> lk(Mutex);
+	signaled = true;
 	Handle.notify_one();
 }
 //---------------------------------------------------------------------------
@@ -146,10 +150,11 @@ void tTVPThreadEvent::WaitFor(tjs_uint timeout)
 
 	std::unique_lock<std::mutex> lk(Mutex);
 	if (timeout != 0) {
-		Handle.wait_for(lk, std::chrono::milliseconds(timeout));
+		Handle.wait_for(lk, std::chrono::milliseconds(timeout), [this] { return signaled; });
 	} else {
-		Handle.wait(lk);
+		Handle.wait(lk, [this] { return signaled; });
 	}
+	signaled = false;
 #if 0
 	DWORD state = WaitForSingleObject(Handle, timeout == 0 ? INFINITE : timeout);
 

@@ -25,6 +25,9 @@
 #include "SystemImpl.h"
 #include "WaveImpl.h"
 #include "GraphicsLoadThread.h"
+#ifdef CC_TARGET_OS_IPHONE
+#include "WindowIntf.h"
+#endif
 #include "Platform.h"
 #include "EventIntf.h"
 #include <thread>
@@ -758,13 +761,57 @@ void tTVPApplication::BringToFront() {
 }
 #endif
 void tTVPApplication::ShowException(const ttstr& e) {
-	TVPShowSimpleMessageBox(e, TVPGetErrorDialogTitle());
+#ifdef CC_TARGET_OS_IPHONE
+	if (!_project_startup) {
+		extern void TVPShowIOSStartupError(const ttstr &, const ttstr &, const ttstr &, const ttstr &);
+		TVPShowIOSStartupError(e, TVPNativeProjectDir, TVPProjectDir, TVPGetLastLog(40));
+	} else
+#endif
+		TVPShowSimpleMessageBox(e, TVPGetErrorDialogTitle());
+#ifdef CC_TARGET_OS_IPHONE
+	Terminate();
+#else
 	TVPSystemUninit();
 	TVPExitApplication(0);
+#endif
 }
+#ifdef CC_TARGET_OS_IPHONE
+void tTVPApplication::EndGameSession() {
+	_project_startup = false;
+	delete image_load_thread_;
+	image_load_thread_ = nullptr;
+	TVPTerminateOnWindowClose = false;
+	while (TVPGetWindowCount()) {
+		iTJSDispatch2 *window = TVPGetWindowListAt(TVPGetWindowCount() - 1)->GetOwnerNoAddRef();
+		tTJSVariant keepAlive(window);
+		window->Invalidate(0, nullptr, nullptr, window);
+	}
+	TVPDeliverCompactEvent(TVP_COMPACT_LEVEL_MAX);
+	extern void TVPResetGameEvents();
+	extern void TVPResetGameScripts();
+	extern void TVPResetGameStorage();
+	extern void TVPResetGameOptions();
+	TVPResetGameEvents();
+	TVPReleaseDirectSound();
+	TVPResetGameScripts();
+	TVPResetGameEvents();
+	delete TVPSystemControl;
+	TVPSystemControl = nullptr;
+	FilterUserMessage([](std::vector<std::tuple<void*, int, tMsg>> &messages) { messages.clear(); });
+	TVPResetGameStorage();
+	TVPResetGameOptions();
+	tarminate_ = false;
+	TVPTerminated = false;
+	TVPTerminateOnWindowClose = TVPTerminateOnNoWindowStartup = true;
+	title_.Clear();
+}
+#endif
 void tTVPApplication::Run() {
 	try {
 		if (TVPTerminated) {
+#ifdef CC_TARGET_OS_IPHONE
+			return; // The outer scene update handles game teardown.
+#endif
 			TVPSystemUninit();
 			TVPExitApplication(TVPTerminateCode);
 		}
