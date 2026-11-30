@@ -547,7 +547,7 @@ void TVPInitScriptEngine()
 
 	windowclass->PropSet(TJS_MEMBERENSURE|TJS_IGNOREPROP|TJS_STATICMEMBER,
 		TJS_W("PassThroughDrawDevice"), NULL, &val, windowclass); // compatible for old version kr2
-	REGISTER_OBJECT(MenuItem, TVPCreateNativeClass_MenuItem()); // register "menu" to windowclass
+	REGISTER_OBJECT(MenuItem, TVPCreateNativeClass_MenuItem(windowclass)); // register "menu" to windowclass
 
 	// Add Extension Classes
 	TVPCauseAtInstallExtensionClass( global );
@@ -591,6 +591,7 @@ void TVPResetGameScripts() {
 		extern void TVPSetXP3FilterScript(ttstr);
 		extern void TVPResetGameSystemValues();
 		TVPResetGameSystemValues();
+		TVPResetMenuShortcuts();
 		TVPUnloadGamePlugins();
 		TVPSetXP3FilterScript(ttstr());
 		TVPRemoveCompactEventHook(&TVPTJSGCCallback);

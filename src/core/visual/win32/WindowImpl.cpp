@@ -17,6 +17,7 @@
 #include <algorithm>
 #include "MsgIntf.h"
 #include "WindowIntf.h"
+#include "MenuItemIntf.h"
 #include "LayerIntf.h"
 //#include "WindowFormUnit.h"
 #include "SysInitIntf.h"
@@ -1134,6 +1135,7 @@ tTJSNI_Window::Construct(tjs_int numparams, tTJSVariant **param,
 //---------------------------------------------------------------------------
 void TJS_INTF_METHOD tTJSNI_Window::Invalidate()
 {
+	TVPReleaseWindowMenu(this);
 	tTJSNI_BaseWindow::Invalidate();
 #if 0
 	if( VSyncTimingThread )

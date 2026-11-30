@@ -593,18 +593,16 @@ TJS_END_NATIVE_PROP_DECL(index)
 //---------------------------------------------------------------------------
 iTJSDispatch2 * TVPCreateMenuItemObject(iTJSDispatch2 * window)
 {
-	struct tHolder
-	{
-		iTJSDispatch2 * Obj;
-		tHolder() { Obj = new tTJSNC_MenuItem(); }
-		~tHolder() { Obj->Release(); }
-	} static menuitemclass;
+	// A window's root menu must be constructed in its current script session.
+	auto *menuClass = new tTJSNC_MenuItem();
+	tTJSVariant keepClassAlive(menuClass);
+	menuClass->Release();
 
 	iTJSDispatch2 *out;
 	tTJSVariant param(window);
 	tTJSVariant *pparam[2] = {&param, &param};
-	if(TJS_FAILED(menuitemclass.Obj->CreateNew(0, NULL, NULL, &out, 2, pparam,
-		menuitemclass.Obj)))
+	if(TJS_FAILED(menuClass->CreateNew(0, NULL, NULL, &out, 2, pparam,
+		menuClass)))
 		TVPThrowExceptionMessage(TVPInternalError,
 			TJS_W("TVPCreateMenuItemObject"));
 
